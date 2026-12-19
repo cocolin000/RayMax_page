@@ -1,0 +1,430 @@
+/* ===== ui-rest.css =====
+   通用组件（续）：顶部菜单、左侧抽屉（封面变量之后的样式）
+   阶段2.2：从 index.html 的 <style> 原样搬出，未改一个字符。
+   注意：文件加载顺序即层叠顺序，不要调整 <link> 的先后。 */
+  /* 封面铺法用 contain 而不是 cover：
+     cover 会把横版封面在竖屏播放器里放大裁切，只剩中间一小块，
+     比例失真且看不到完整画面；contain 保证整张图完整显示，多余区域留黑边，
+     与 <video> 的 object-fit:contain 行为一致 —— 这样 loading 遮罩和真正
+     出画面后的构图是同一个，视觉上不会「先放大再缩回」。
+     不设 opacity：早先的 .92 会让下层 WebView 默认媒体占位（黑底大三角）
+     透上来，看起来像「封面是半透明的」。封面必须完全不透明才盖得住。 */
+  .ld-cover{position:absolute;inset:0;background-color:#05060a;
+    background-image:var(--pl-cover);background-position:center center;
+    background-repeat:no-repeat;background-size:contain}
+  /* 底部渐变：让白色文字在亮色图上也读得清，不必再加半透明黑块 */
+  .ld-cover::after{content:'';position:absolute;left:0;right:0;bottom:0;height:45%;
+    background:linear-gradient(to top,rgba(3,4,8,.92) 0%,rgba(3,4,8,.65) 45%,transparent 100%)}
+  .ld-bar{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;
+    padding:0 18px calc(var(--sab,env(safe-area-inset-bottom)) + 84px);text-align:center}
+  .spinner{width:26px;height:26px;border:3px solid var(--fill-2);border-top-color:var(--brand);
+    border-radius:50%;animation:spin .8s linear infinite;margin-right:10px;flex:0 0 auto}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  /* ===== 顶部菜单按钮 ===== */
+  .brand .menu{width:34px;height:34px;margin-right:2px;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--text);font-size:calc(15px * var(--fs-scale,1) * var(--fs-user,1));line-height:1;padding:0;flex:0 0 auto}
+  .brand .menu:active{opacity:.75}
+  .dfav{height:28px;padding:0 12px;margin-left:auto;border-radius:9px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--sub);font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;flex:0 0 auto}
+  .dfav.on{background:linear-gradient(135deg,var(--brand),var(--brand2));color:var(--on-brand);border-color:transparent}
+  .dfav:active{opacity:.78}
+  /* ===== 左侧抽屉 ===== */
+  .drawer{position:fixed;inset:0;z-index:60;visibility:hidden;pointer-events:none;
+    transition:visibility 0s linear .28s}
+  .drawer.show{visibility:visible;pointer-events:auto;transition-delay:0s}
+  .drawer-mask{position:absolute;inset:0;background:rgba(0,0,0,.5);opacity:0;
+    transition:opacity .28s ease}
+  .drawer.show .drawer-mask{opacity:1}
+  .drawer-panel{position:absolute;top:0;bottom:0;left:0;width:80%;max-width:320px;
+    background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;
+    transform:translateX(-100%);transition:transform .28s cubic-bezier(.22,.61,.36,1);
+    box-shadow:8px 0 24px rgba(0,0,0,.5)}
+  .drawer.show .drawer-panel{transform:translateX(0)}
+  .drawer-head{padding:calc(var(--sat,env(safe-area-inset-top)) + 22px) 18px 16px;
+    background:linear-gradient(150deg,var(--panel) 0%,var(--panel) 100%);border-bottom:1px solid var(--line);
+    display:flex;align-items:center;gap:12px}
+  .avatar{width:54px;height:54px;border-radius:50%;flex:0 0 auto;display:flex;align-items:center;
+    justify-content:center;font-size:calc(24px * var(--fs-scale,1) * var(--fs-user,1));overflow:hidden;
+    background:linear-gradient(135deg,var(--brand),var(--brand2));color:var(--on-brand)}
+  .avatar img{width:100%;height:100%;object-fit:cover}
+  .uname{font-size:calc(16px * var(--fs-scale,1) * var(--fs-user,1));font-weight:700;margin-bottom:3px}
+  .usub{font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub)}
+  /* 版本行原为「抽屉底部固定行」（脱离滚动区、永远可见，同时是 Peak 隐藏入口）。
+     b51 起迁至 .mine-set 内的 .mset-ver，故此处不再需要底部固定样式；
+     id=setVersionRow 与 .vval 类名保持不变（Peak 连点入口与版本注入仍依赖它）。 */
+  .drawer-menu{padding:10px 10px 4px;display:flex;flex-direction:column;gap:6px}
+  .ditem{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;border-radius:12px;
+    border:none;background:transparent;color:var(--text);font-size:calc(14px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;text-align:left}
+  .ditem:active{background:var(--panel2)}
+  .ditem.active{background:linear-gradient(135deg,var(--brand),var(--brand2));color:var(--on-brand)}
+  .ditem .ic{font-size:calc(16px * var(--fs-scale,1) * var(--fs-user,1));width:22px;text-align:center}
+  .drawer-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;border-top:1px solid var(--line);
+    margin-top:8px;padding:12px 12px calc(var(--sab,env(safe-area-inset-bottom)) + 18px)}
+  .drawer-body .dempty, .page-body .dempty{color:var(--sub);font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));text-align:center;padding:40px 12px;line-height:1.8}
+  .hitem{display:flex;gap:10px;padding:9px;border-radius:12px;background:var(--panel2);
+    border:1px solid var(--line);margin-bottom:8px;align-items:center}
+  .hitem:active{opacity:.85}
+  .hitem .hcover{width:44px;height:58px;border-radius:8px;flex:0 0 auto;background:var(--line);
+    display:flex;align-items:center;justify-content:center;color:var(--txt-dim);font-size:calc(16px * var(--fs-scale,1) * var(--fs-user,1));overflow:hidden}
+  .hitem .hcover img{width:100%;height:100%;object-fit:cover}
+  .hitem .hinfo{flex:1;min-width:0}
+  /* b204：剧名行改为 flex —— 剧名可省略，「更新 N 集」徽标固定不被截断。 */
+  .hitem .hname{font-size:calc(13.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;
+    display:flex;align-items:center;gap:6px}
+  .hitem .hname-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hitem .hmeta{font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub);margin-top:4px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* 更新徽标：跟着剧名同一行，红色胶囊。flex:0 0 auto 保证不被剧名挤掉。 */
+  .hitem .hupd{flex:0 0 auto;padding:1px 6px;border-radius:5px;
+    background:rgba(255,107,107,.16);color:var(--danger);font-weight:700;
+    font-size:calc(10px * var(--fs-scale,1) * var(--fs-user,1));white-space:nowrap}
+  /* 集数减少用中性灰，不用红色 —— 红色是「有新内容」的信号，
+     掉集应该显得低调，避免和「更新」抢注意力。 */
+  .hitem .hupd-down{background:var(--fill-14);color:var(--sub)}
+  .hitem .hdel{width:30px;height:30px;border-radius:50%;border:none;flex:0 0 auto;
+    background:rgba(255,107,107,.14);color:var(--danger);font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));
+    display:inline-flex;align-items:center;justify-content:center}
+  .hitem .hdel:active{opacity:.7}
+  .hitem .hprog{height:4px;border-radius:2px;background:var(--fill-14);margin-top:6px;overflow:hidden}
+  .hitem .hprog i{display:block;height:100%;border-radius:2px;
+    background:linear-gradient(90deg,var(--brand),var(--brand2))}
+  .hitem .hpct{display:flex;justify-content:space-between;align-items:center;gap:8px;
+    font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub);margin-top:4px;line-height:1.2}
+  .hitem .hpct-p{font-weight:700;color:var(--brand)}
+  .hitem .hpct-t{font-variant-numeric:tabular-nums;white-space:nowrap}
+  /* 骨架屏（b87）：首屏在等原生返回任务列表时先占位，避免「点进去白屏一下」 */
+  .hsk{display:flex;gap:10px;padding:9px;border-radius:12px;background:var(--panel2);
+    border:1px solid var(--line);margin-bottom:8px;align-items:center}
+  .hsk .skcover{width:44px;height:58px;border-radius:8px;flex:0 0 auto}
+  .hsk .skbody{flex:1;min-width:0}
+  .hsk .skline{height:10px;border-radius:5px;margin-bottom:8px}
+  .hsk .skline.w1{width:62%}
+  .hsk .skline.w2{width:40%;height:8px}
+  .hsk .skcover,.hsk .skline{background:linear-gradient(90deg,var(--panel) 25%,var(--line) 37%,var(--panel) 63%);
+    background-size:400% 100%;animation:hskShine 1.4s ease-in-out infinite}
+  @keyframes hskShine{0%{background-position:100% 50%}100%{background-position:0 50%}}
+  /* 系统开了「减少动态效果」就不要再闪，静止占位即可 */
+  @media (prefers-reduced-motion: reduce){.hsk .skcover,.hsk .skline{animation:none}}
+  /* b282：分隔线提亮。
+     --line 在深色下为 #2A2F3A，与背景 #0F1115 对比度仅 1.41:1，
+     几乎不可见 —— 这就是设置页「明明有 border-bottom 却看不出横线」的原因。
+     这里提到 #3A4150（1.85:1）让设置项之间的横线能看清。
+     不改全局 --line：它被全站 118 处引用，动它会波及卡片/输入框/播放器。
+     b283 注：一级「我的」菜单已改为无线条 + 靠留白分组，
+     二级页（设置/权限/外观等密集列表）仍保留横线，两页形态不同但各司其职。 */
+  .setrow{display:flex;align-items:center;gap:10px;padding:8px 4px;
+    border-bottom:1px solid var(--mine-line,var(--line))}
+  .setrow label{font-size:calc(13.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;flex:0 0 auto}
+  .setrow input{flex:1;min-width:0;height:38px;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--text);font-size:calc(13.5px * var(--fs-scale,1) * var(--fs-user,1));padding:0 10px;outline:none}
+  .setrow button{height:38px;padding:0 14px;border-radius:10px;border:none;color:var(--on-brand);font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));
+    font-weight:600;background:linear-gradient(135deg,var(--brand),var(--brand2));flex:0 0 auto}
+  .setrow button.ghost{background:var(--panel2);border:1px solid var(--line);color:var(--text)}
+  .setrow button:active{opacity:.8}
+  .setrow .grow{flex:1;min-width:0;font-size:calc(13.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600}
+  /* 资料折叠框：头部一行摘要，点按展开/收起昵称与头像编辑 */
+  .setfold{margin:6px 0 10px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel2)}
+  .setfold-h{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:none;
+    background:transparent;color:var(--text);text-align:left;font-size:calc(13.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  .setfold-h:active{opacity:.8}
+  .setfold .sf-av{width:34px;height:34px;border-radius:50%;flex:0 0 auto;display:flex;align-items:center;
+    justify-content:center;background:var(--panel);border:1px solid var(--line);font-size:calc(17px * var(--fs-scale,1) * var(--fs-user,1));overflow:hidden}
+  .setfold .sf-av img{width:100%;height:100%;object-fit:cover}
+  .setfold .sf-name{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .setfold .sf-arrow{flex:0 0 auto;font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub)}
+  .setfold-b{display:none;padding:0 12px 6px;border-top:1px solid var(--line)}
+  .setfold.on .setfold-b{display:block}
+
+  /* 播放器手势自定义：分组标题 + 胶囊选项（特异性高于 .setrow button，避免被品牌渐变覆盖） */
+  .setsec{padding:14px 4px 6px;font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));font-weight:700;color:var(--sub);letter-spacing:.4px}
+  .gestfold{margin:6px 0 10px;border:none;border-radius:0;background:transparent;overflow:visible}
+  /* 折叠头按钮内的文字不继承页面 font-family（UA 默认 Arial），中文回退到较窄的
+     CJK 字体，视觉上比同字号的行标题小一圈。此处对该按钮显式继承页面字体。 */
+  .gestfold .setfold-h{padding-left:4px;padding-right:4px;font-family:inherit}
+  .gestfold .setfold-b{padding:6px 4px 10px}
+  /* 每个手势独占一块：块级卡片布局，不依赖 flex 换行，兼容所有 WebView */
+  .setrow.gest{display:block;width:100%;box-sizing:border-box;padding:12px;margin:0 0 12px;
+    border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+  .setrow.gest .grow{display:block;width:100%;margin:0 0 10px;font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));font-weight:700;
+    color:var(--text);white-space:normal;line-height:1.3}
+  .setrow.gest .gopts{display:flex;justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:8px;width:100%}
+  .setrow.gest .gopts::-webkit-scrollbar{display:none}
+  .setrow.gest button.gopt{height:30px;padding:0 12px;border-radius:9px;font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;
+    background:var(--panel2);border:1px solid var(--line);color:var(--sub);box-shadow:none}
+  .setrow.gest button.gopt.on{background:linear-gradient(135deg,var(--brand),var(--brand2));
+    color:var(--on-brand);border-color:transparent}
+  /* 开关：后台保活等布尔项。
+     必须带 .setrow 前缀：上方 .setrow button（品牌渐变按钮，特异性 0,1,1）会压过裸 .sw（0,1,0），
+     否则开关被渲染成 38px 高渐变按钮，开启/关闭两态外观一致、圆点错位，表现为「状态展示错乱」。 */
+  .setrow button.sw{position:relative;flex:0 0 auto;width:44px;height:26px;min-width:44px;padding:0;
+    border-radius:13px;border:1px solid var(--line);background:var(--panel2);box-shadow:none;
+    transition:background .18s ease,border-color .18s ease}
+  .setrow button.sw i{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;
+    background:#fff;transition:transform .18s ease;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+  .setrow button.sw.on{background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent}
+  .setrow button.sw.on i{transform:translateX(18px)}
+  .setrow button.sw:disabled{opacity:.45}
+  .setcol{display:flex;flex-direction:column;gap:10px;padding:12px 4px;border-bottom:1px solid var(--line)}
+  .setcol .sc-lab{font-size:calc(13.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600}
+  .setcol .sc-tip{font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub);font-weight:400}
+  .avgrid{display:flex;flex-wrap:wrap;gap:10px}
+  .setcol button.avopt{width:48px;height:48px;border-radius:50%;padding:0;border:2px solid var(--line);
+    background:transparent;display:flex;align-items:center;justify-content:center;overflow:hidden;
+    font-size:calc(22px * var(--fs-scale,1) * var(--fs-user,1));color:var(--text);line-height:1.25}
+  .setcol button.avopt img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+  .setcol button.avopt.on{border-color:var(--brand);box-shadow:0 0 0 3px rgba(124,92,255,.25)}
+  .setcol button.avopt:active{opacity:.8}
+  .danger{color:var(--danger)}
+  /* 返回顶部悬浮按钮：右下角不贴死，滚动超过阈值才出现 */
+  .to-top{position:fixed;right:18px;bottom:calc(var(--sab,env(safe-area-inset-bottom)) + 80px);
+    width:44px;height:44px;border-radius:50%;padding:0;z-index:40;display:none;
+    align-items:center;justify-content:center;font-size:calc(20px * var(--fs-scale,1) * var(--fs-user,1));line-height:1;
+    color:var(--text);border:1px solid var(--line);background:var(--panel2-a-86);
+    box-shadow:0 6px 18px var(--overlay-45);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+  .to-top.show{display:flex}
+  .to-top:active{opacity:.8}
+
+  /* 分类页源列表栏样式 */
+  /* b108：源栏已移到固定头部（常驻不滚走），源多时会挤占列表可视区，
+     故限高并自身可滚。它是独立区域，不影响 #catBody 的滚动判定。 */
+  .cat-src-list{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;padding-bottom:12px;
+    border-bottom:1px solid var(--fill-07);
+    max-height:96px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .cat-src-item{padding:7px 10px;border-radius:10px;background:var(--fill-055);
+    border:1px solid var(--fill-09);color:var(--txt-mid);line-height:1.25;font-family:inherit;
+    font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  .cat-src-item.on{background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent;color:var(--accent-solid-text);font-weight:600}
+  .cat-src-empty{font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));color:var(--c-6b7684);line-height:1.6}
+
+  .srctitle{font-size:calc(15px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-strong);font-weight:600;margin:0 0 10px}
+  .srctip{font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-dim);line-height:1.8;
+    background:var(--fill-04);border:1px solid var(--fill-07);
+    border-radius:10px;padding:10px 12px;margin-bottom:12px}
+  .srctip b{color:var(--txt-mid)}
+  .srctip code,.sf-hint code{color:var(--link);background:rgba(90,200,250,.1);
+    padding:0 3px;border-radius:4px;font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1))}
+  .srcline{font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--c-6b7684);letter-spacing:.5px;margin:14px 0 8px}
+  .srcrow{display:flex;align-items:center;gap:8px;padding:10px;border-radius:12px;
+    background:var(--fill-05);border:1px solid var(--fill-08);margin-bottom:9px}
+  .srcrow.on{border-color:var(--txt-mid)}
+  .srcrow .nm{flex:1;min-width:0}
+  .srcrow .nm .n{font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-strong);
+    display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .srcrow .nm .n .tag{font-size:calc(10px * var(--fs-scale,1) * var(--fs-user,1));padding:1px 6px;border-radius:6px;
+    background:rgba(90,200,250,.16);color:var(--link);font-weight:400}
+  .srcrow .nm .n .tag.off{background:var(--danger-bg3);color:var(--danger-soft)}
+  .srcrow .nm .u{font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-dim);margin-top:4px;
+    word-break:break-all;line-height:1.5}
+  .srcrow .op{display:flex;flex-direction:column;gap:5px;flex:0 0 auto}
+  .srcrow .op button{background:var(--fill-07);border:1px solid var(--fill-1);
+    color:var(--txt-mid);font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));padding:5px 8px;border-radius:8px;
+    font-family:inherit;white-space:nowrap}
+  .srcrow .op button:disabled{opacity:.5}
+  .srcrow .op button.del{color:var(--danger-mid);border-color:var(--danger-bd)}
+  .srcrow .op button.pri{background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent;color:var(--accent-solid-text);font-weight:600}
+
+
+  /* ===== 存储占用明细（b183）=====
+     用于「设置 → 存储占用」弹窗。localStorage 配额满会静默丢数据，
+     这里把用量和头部大键列出来，让用户能判断是不是缓存涨了。
+     全部走主题变量，深浅色与自定义主题色下都成立。 */
+  .susage-row{display:flex;align-items:baseline;gap:10px;padding:6px 2px 10px;
+    border-bottom:1px solid var(--line)}
+  .susage-row b{font-size:calc(20px * var(--fs-scale,1) * var(--fs-user,1));
+    color:var(--text);font-weight:700;letter-spacing:.5px}
+  .susage-warn{margin:10px 0 2px;padding:9px 11px;border-radius:10px;
+    background:var(--danger-bg);border:1px solid var(--danger-bd);color:var(--danger-soft);
+    font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));line-height:1.65}
+  .susage-list{margin-top:10px}
+  .susage-item{display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:8px 2px;border-bottom:1px solid var(--line);
+    font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  .susage-item:last-child{border-bottom:none}
+  .susage-item .k{color:var(--text);flex:1;min-width:0;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap}
+  .susage-item .v{color:var(--sub);flex:0 0 auto;
+    font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1))}
+
+  /* ===== 收藏夹分类（b184）=====
+     筛选栏用横向滚动而非换行：标签数量不可控（最多 5 个/条 × 200 条），
+     换行会把列表内容顶出屏幕，横向滚动是收藏类 App 的通行做法。 */
+  /* b188：外层负责「横向滚动区 + 右侧固定新建按钮」的布局。
+     内层 .favtags 才是可滚动的部分，按钮放在滚动区外面，
+     这样标签再多按钮也不会被滚走（用户要求「固定住」）。 */
+  .favtags-wrap{display:flex;align-items:center;gap:8px}
+  .favtags{display:flex;gap:8px;overflow-x:auto;padding:10px 2px;margin-bottom:2px;
+    flex:1;min-width:0;
+    scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .favtags::-webkit-scrollbar{display:none}
+  /* 筛选栏右侧「标签」入口（b191：文案 + 新建 → 分类 → 标签）。
+     原来是虚线框 + 灰字，虚线在这套 UI 里表达「添加/尚未存在」；
+     文案改成「标签」后这个语义不再成立，改为实线框 + 正文色：
+       · 灰字(未选中 chip) → 它是可点的入口，不是「当前没选中的标签」
+       · 品牌色(选中 chip) → 它不可被选中，永远不会是这个状态
+     padding 比 chip 略宽，弥补没有 i 计数占位导致的视觉偏窄。 */
+  .favtag-new{flex:0 0 auto;height:28px;padding:0 13px;border-radius:999px;
+    border:1px solid var(--line);background:transparent;color:var(--text);
+    font-family:inherit;line-height:1;white-space:nowrap;
+    font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1))}
+  .favtag-new:active{opacity:.7;background:var(--panel2)}
+  .favtag{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;
+    padding:6px 11px;border-radius:999px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--sub);
+    font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1))}
+  .favtag i{font-style:normal;opacity:.7;
+    font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  .favtag.on{background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent;
+    color:var(--accent-solid-text);font-weight:600}
+  .favtag.on i{opacity:.85}
+
+  /* 收藏条目上的标签小徽章 */
+  .hitem-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+  .hitem-tag{padding:2px 7px;border-radius:6px;background:var(--panel2);
+    border:1px solid var(--line);color:var(--sub);
+    font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1))}
+
+  /* 详情页「收藏分类」选择弹窗 */
+  .ftag-hint{color:var(--sub);line-height:1.7;margin-bottom:12px;
+    font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1))}
+  .ftag-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+  .ftag-chip{padding:7px 13px;border-radius:999px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--text);
+    font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  .ftag-chip.on{background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent;
+    color:var(--accent-solid-text);font-weight:600}
+  .ftag-empty{color:var(--sub);padding:10px 0;
+    font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1))}
+  .ftag-new{display:flex;gap:8px;align-items:center}
+  .ftag-new input{flex:1;min-width:0;height:38px;border-radius:10px;
+    border:1px solid var(--line);background:var(--panel2);color:var(--text);
+    padding:0 11px;font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1))}
+  .ftag-new button{height:38px;padding:0 15px;border-radius:10px;flex:0 0 auto;
+    border:1px solid var(--line);background:var(--panel2);color:var(--text);
+    font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1))}
+
+  /* ===== 追剧清单列表（b196）=====
+     整行可点，左侧圆形勾选指示。样式沿用标签胶囊的变量体系，
+     勾选态用品牌色实心 + 主题色文字，与 .ftag-chip.on 保持一致。 */
+  /* b316：追剧清单顶部的「立即检查」操作条。
+     自动检查每天只跑一次（冷启动后 4 秒），用户想马上确认更新时没有办法，
+     这里给一个手动入口。左侧按钮、右侧上次检查时间。 */
+  .epw-bar{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+  .epw-bar .ghost{height:32px;padding:0 14px;border-radius:9px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--text);font-family:inherit;font-weight:600;
+    font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  .epw-bar .ghost:active{opacity:.7}
+  .epw-barhint{font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub)}
+  .epw-list{display:flex;flex-direction:column;gap:8px}
+  .epw-item{display:flex;align-items:center;gap:11px;padding:11px 12px;
+    border-radius:12px;border:1px solid var(--line);background:var(--panel2);
+    cursor:pointer}
+  .epw-item.on{border-color:var(--brand);background:var(--brand-12)}
+  .epw-ck{flex:0 0 auto;width:22px;height:22px;border-radius:50%;
+    border:1.5px solid var(--line);background:transparent;
+    display:flex;align-items:center;justify-content:center;
+    font-size:13px;line-height:1;color:var(--sub)}
+  .epw-item.on .epw-ck{border-color:transparent;background:var(--brand);
+    color:var(--on-brand);font-weight:700}
+  .epw-info{flex:1;min-width:0}
+  .epw-name{font-size:calc(13.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .epw-item.on .epw-name{color:var(--brand)}
+  .epw-meta{margin-top:3px;color:var(--sub);
+    font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .epw-item.on .epw-meta{color:var(--text);opacity:.7}
+  /* b199：每项右侧「打开收藏」。整行是勾选开关，这个按钮要看起来像独立操作：
+     描边胶囊、不跟随 .on 变色，避免和勾选态混在一起。 */
+  .epw-open{flex:0 0 auto;height:28px;padding:0 10px;border-radius:8px;
+    border:1px solid var(--line);background:var(--panel);color:var(--sub);
+    font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));white-space:nowrap}
+  .epw-open:active{opacity:.7}
+
+  /* ===== 标签管理列表（b188）=====
+     每行：标签名 · 条数 · 删除。限高滚动，标签多了不至于把弹窗撑出屏幕。 */
+  .ftag-manage-list{margin-top:12px;max-height:240px;overflow-y:auto;
+    -webkit-overflow-scrolling:touch}
+  .ftag-mrow{display:flex;align-items:center;gap:8px;padding:9px 2px;
+    border-top:1px solid var(--line)}
+  .ftag-mrow:first-child{border-top:none}
+  .ftag-mname{flex:1;min-width:0;color:var(--text);overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap;
+    font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1))}
+  .ftag-mn{flex:0 0 auto;color:var(--sub);
+    font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  .ftag-mdel{flex:0 0 auto;height:26px;padding:0 10px;border-radius:8px;
+    border:1px solid var(--danger-bd);background:var(--danger-bg);color:var(--danger);
+    font-family:inherit;
+    font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  .ftag-mdel:active{opacity:.7}
+
+  /* 行内删除确认态（b188）：点「删除」后该行原地变成确认条，
+     而不是再弹一个确认框 —— openDlg 只有一份 DOM，弹窗会顶掉管理面板，
+     用户确认完就回不到标签列表了。
+     用浅红底把「这一行要删」和普通行区分开，同时列出影响说明。 */
+  .ftag-mrow.confirming{flex-wrap:wrap;gap:8px;padding:10px 2px;
+    background:var(--danger-bg);border-radius:10px}
+  .ftag-mc{flex:1 1 100%;min-width:0}
+  .ftag-mc-t{color:var(--text);line-height:1.4;
+    font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600}
+  .ftag-mc-s{color:var(--sub);line-height:1.5;margin-top:2px;
+    font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  .ftag-mcancel{flex:0 0 auto;margin-left:auto;height:28px;padding:0 12px;
+    border-radius:8px;border:1px solid var(--line);background:var(--panel2);
+    color:var(--text);font-family:inherit;
+    font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1))}
+  .ftag-mcancel:active{opacity:.7}
+  .ftag-mok{flex:0 0 auto;height:28px;padding:0 12px;border-radius:8px;
+    border:1px solid var(--danger-bd);background:var(--danger);color:var(--on-brand);
+    font-family:inherit;
+    font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1))}
+  .ftag-mok:active{opacity:.75}
+
+  /* 收藏条目的「分类」按钮（b184）
+     与删除按钮并列在右侧。文案为「分类」（b191 曾改为「标签」，b192 按用户要求
+     改回「分类」：卡片上的按钮表达「给这条收藏归类」这个动作，用户更习惯这个说法；
+     筛选栏右侧的入口仍叫「标签」，那里表达的是「管理标签集合」，两者语义不同）。 */
+  .hitem .htag{flex:0 0 auto;padding:0 9px;height:30px;border-radius:8px;
+    border:1px solid var(--line);background:var(--panel2);color:var(--sub);
+    font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));
+    font-family:inherit;white-space:nowrap}
+  .hitem .htag:active{opacity:.7}
+
+  /* ===== 搜索历史面板（b188）=====
+     挂在 header 内、top:100% 贴住 header 下沿（header 已设 position:relative）。
+     关键：面板必须放在 .searchbar 外面。base.css 的 `.searchbar button{height:44px;
+     padding:0 18px;background:紫色渐变}` 是后代选择器，会把面板里的条目和「清空」
+     全撑成 44px 高的大色块 —— 这就是上一版满屏紫色巨块 + 巨大留白的真正原因。
+
+     出现/消失用 opacity + translateY + visibility 过渡，不用 display 切换
+     （display 无法过渡，会瞬闪）。visibility 用过渡延迟到动画结束再隐藏，
+     保证既能有淡出效果、又不会在隐藏后挡住下面的点击。 */
+  .shist{position:absolute;left:calc(var(--sal,env(safe-area-inset-left)) + 12px);
+    right:calc(var(--sar,env(safe-area-inset-right)) + 12px);
+    top:calc(100% - 4px);z-index:60;
+    padding:8px 10px 10px;border-radius:14px;
+    background:var(--panel);border:1px solid var(--line);
+    box-shadow:0 12px 30px rgba(0,0,0,.35);
+    opacity:0;transform:translateY(-6px);visibility:hidden;
+    transition:opacity .18s ease,transform .18s ease,visibility 0s linear .18s}
+  .shist.show{opacity:1;transform:translateY(0);visibility:visible;
+    transition:opacity .18s ease,transform .18s ease,visibility 0s linear 0s}
+  /* 头部行：标题 +「清空」。清空按钮刻意做小、贴近右边缘，避免视觉上占掉一整行。 */
+  .shist-h{display:flex;align-items:center;justify-content:space-between;
+    gap:8px;padding:0 2px 6px}
+  .shist-h span{color:var(--sub);line-height:1.2;
+    font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  .shist-clr{flex:0 0 auto;height:22px;padding:0 8px;border:none;border-radius:7px;
+    background:transparent;color:var(--sub);font-family:inherit;line-height:1;
+    font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  .shist-clr:active{background:var(--panel2);opacity:.75}
+  /* 条目区：flex-wrap 自动换行，限高可滚动。行距收到 6px，条目内边距 6/10，
+     比上一版（被误撑成 44px 高 + 18px 横距）紧凑一半以上。 */
+  .shist-list{display:flex;flex-wrap:wrap;gap:6px;max-height:176px;overflow-y:auto;
+    -webkit-overflow-scrolling:touch}
+  .shist-item{max-width:100%;height:28px;padding:0 10px;border-radius:999px;
+    border:1px solid var(--line);background:var(--panel2);color:var(--text);
+    font-family:inherit;line-height:1;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;
+    font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1))}
+  .shist-item:active{opacity:.7}

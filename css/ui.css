@@ -1,0 +1,100 @@
+/* ===== ui.css =====
+   通用组件：直播选台、观看历史、顶部菜单、左侧抽屉
+   阶段2.2：从 index.html 的 <style> 原样搬出，未改一个字符。
+   注意：文件加载顺序即层叠顺序，不要调整 <link> 的先后。 */
+  /* ===== 直播选台：列表布局 =====
+     与选集网格共用一个容器，加 .lvdl 后从 grid 切成纵向列表。
+     频道名长度差异达 5 倍（「CCTV-1」37px vs「Lanzhou Culture & Television」175px），
+     网格里必然被截断，列表每行 ~255px 能完整显示。 */
+  .pl-drawer .dgrid.lvdl{display:block;padding:8px 10px calc(var(--sab,env(safe-area-inset-bottom)) + 12px)}
+  .lvdl-row{display:flex;align-items:center;gap:8px;width:100%;height:44px;
+    padding:0 10px;margin-bottom:3px;border-radius:10px;border:0;
+    background:transparent;color:var(--text);text-align:left;
+    font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1))}
+  /* 分隔线用 ::after 而不是 border-bottom：
+     圆角 + 分隔线组合在圆角处会出现断口，用内阴影更干净 */
+  .lvdl-row + .lvdl-row{box-shadow:inset 0 1px 0 var(--line)}
+  /* 全局 .lv-dot 带 margin-right:6px（为列表页的行内文字排版设计的），
+     这里已经有 flex gap，再留 6px 会让圆点和名字之间空出 14px */
+  .lvdl-row .lv-dot{margin-right:0;flex:0 0 auto}
+  .lvdl-row:active{background:var(--panel2)}
+  .lvdl-row.active{background:linear-gradient(135deg,var(--brand),var(--brand2));color:var(--on-brand)}
+  .lvdl-row.active .lvdl-tag{color:rgba(255,255,255,.82);border-color:rgba(255,255,255,.45)}
+  .lvdl-row.active .lvdl-go{opacity:1}
+  /* 名字占满剩余空间：min-width:0 是 flex 子项能省略的前提，缺了它
+     长名字会把整行撑开、把右侧标签挤出可视区 */
+  .lvdl-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;
+    white-space:nowrap;font-weight:500}
+  /* 清晰度/地区/游戏名标记：不参与压缩，始终保持可读。
+     b256：加 max-width + 省略号。原来只想到「720p」「备用」这类短标签，
+     但正则允许 18 个字符，而全角中文 18 字在 10px 字号下约 180px ——
+     加上内边距能把整行 280px 的可用宽度吃掉三分之二，
+     名字被挤到只剩几十像素（看起来像名字丢了）。截断标签比截断名字合理：
+     标签是辅助信息，名字是主要信息。 */
+  .lvdl-tag{flex:0 0 auto;max-width:42%;padding:1px 5px;border-radius:5px;
+    border:1px solid var(--line);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    color:var(--txt-dim);font-size:calc(10px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600}
+  .lvdl-go{flex:0 0 auto;opacity:.35;font-size:calc(10px * var(--fs-scale,1) * var(--fs-user,1))}
+  .lvdl-more{display:block;width:100%;height:40px;margin-top:6px;border-radius:10px;
+    border:1px dashed var(--line);background:transparent;color:var(--txt-dim);
+    font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1))}
+  .lvdl-more:active{background:var(--panel2)}
+
+  /* ===== 观看历史弹窗 ===== */
+  .lv-histlist{display:flex;flex-direction:column}
+  .lv-histrow{display:flex;align-items:center;gap:10px;width:100%;height:52px;
+    padding:0 6px;border-radius:10px;border:0;background:transparent;
+    color:var(--text);text-align:left}
+  .lv-histrow + .lv-histrow{box-shadow:inset 0 1px 0 var(--line)}
+  .lv-histrow:active{background:var(--panel2)}
+  /* 台标：失败时 liveLogoFail 会把 <img> 换成 div.lv-logo.ph，
+     两者都要有同样的尺寸，否则替换瞬间行高会跳变 */
+  .lv-histlogo{flex:0 0 auto;width:34px;height:34px;border-radius:7px;object-fit:contain;
+    background:var(--panel2)}
+  /* 占位块：首字 + 行内 style 给的稳定背景色（见 liveNameHue）。
+     白字 + 600 字重保证在 hsl(...,46%,38%) 这种中等深度底色上都读得清。 */
+  .lv-histlogo.ph,.lv-histrow .lv-logo.ph{display:flex;align-items:center;justify-content:center;
+    font-size:15px;font-weight:600;color:#fff;background:var(--panel2);border-radius:7px;
+    width:34px;height:34px;flex:0 0 auto;overflow:hidden}
+  .lv-histmain{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .lv-histname{display:flex;align-items:center;overflow:hidden;text-overflow:ellipsis;
+    white-space:nowrap;font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));font-weight:500}
+  .lv-histtime{color:var(--txt-dim);font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1))}
+  .lv-histplay{flex:0 0 auto;opacity:.4;font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1))}
+  /* 排到 4 列后单格约 59px，内边距收到 4px、字号降到 11.5px，
+     保证「第12集」这类 4 字标签能完整显示（原来 12px+6px 内边距会截成「第1…」）。
+     height 也略降，四列时纵向不至于太占位。 */
+  .pl-drawer .dgrid .epbtn{height:36px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);
+    color:var(--text);font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:500;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
+  .pl-drawer .dgrid .epbtn.active{background:linear-gradient(135deg,var(--brand),var(--brand2));
+    color:var(--on-brand);border-color:transparent}
+  .pl-drawer .dgrid .epbtn:active{opacity:.78}
+  /* 加载/缓冲遮罩。以前是一个纯深色底 + 居中「转圈 + 一行字」，
+     视觉上跟「播放器坏了」没区别；现在铺一张封面图（assets/img/pl_loading.jpg），
+     转圈和文案压在底部渐变条里，一眼能看出「正在加载内容」而不是「卡死了」。
+     pointer-events:none 保留：遮罩不能挡住底下的播放控件。 */
+  .loading{position:absolute;inset:0;z-index:4;display:none;align-items:flex-end;justify-content:center;
+    color:var(--txt-mid);font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));pointer-events:none;
+    overflow:hidden}
+  .loading.show{display:flex}
+  /* 封面图：object-fit:cover 让它铺满任意比例，
+     竖屏播放器会把横构图左右裁掉，主体（圆形播放键）居中不受影响 */
+  /* 封面图用 data URI 内联，而不是 url(img/pl_loading.jpg)：
+     页面是通过 loadDataWithBaseURL("https://shortplay.local/") 注入的，
+     相对路径会请求 https://shortplay.local/img/pl_loading.jpg，
+     而 shouldInterceptRequest 只处理 /api/*，图片请求直接 404 ——
+     这正是上一版设了背景图却仍显示纯黑的原因。内联后不依赖任何路径解析，
+     也没有额外网络请求（68KB，gzip 后更小）。 */
+  /* 封面图存成 CSS 变量，供 .ld-cover（背景）和 JS（<video> 的 poster）共用。
+     直接内联两次会让 index.html 多出 86KB 的重复 base64，没必要。 */
+
+  /* ===== 外部视频选集（b224）=====
+     这些条目显示「序号_原文件名」，名字普遍比「第 1 集」长得多，
+     用网格会把名字挤成省略号，所以走单列行布局。 */
+  /* 复用已有的 .lvdl-row 外观（含 active 渐变），只补两点：
+     ① 文字左对齐（网格按钮默认居中）；
+     ② 名字占满剩余宽度并省略，避免长文件名把行撑破。 */
+  .pl-drawer .dgrid.lvdl .epbtn.lvdl-row{justify-content:flex-start;border:0;padding:0 10px}
+  .pl-drawer .dgrid.lvdl .epbtn.lvdl-row .xname{
+    flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}

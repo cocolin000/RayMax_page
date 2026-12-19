@@ -1,0 +1,252 @@
+/* =========================================================================
+   b286：账号体系样式（登录 / 注册 / 账号主页 / 云备份）
+   -------------------------------------------------------------------------
+   独立成文件，不塞进 ui-rest.css / pages.css：账号相关样式约 300 行，
+   混进已有文件会让「设置类样式」和「账号类样式」混在一起难以定位。
+   加载顺序放在最后（index.html），保证能覆盖前面文件的通用规则，
+   同时自身不依赖别的文件 —— 只用 base.css 里的主题变量。
+
+   全部颜色走 CSS 变量（--brand/--line/--panel2/--text 等），
+   深浅主题与用户自选主题色自动适配，无需为两套主题各写一遍。
+   ========================================================================= */
+
+/* ---------------------------------------------------------------- 登录/注册 */
+/* 整页表单：未登录时「设置 → 账号」直接展示它，不用跳二级页，
+   少一层导航，用户点进来即可输入。 */
+.ac-page{display:flex;flex-direction:column;gap:14px;padding:8px 4px 24px}
+
+/* 顶部品牌区：图标 + 标题 + 副标题 */
+.ac-hero{display:flex;flex-direction:column;align-items:center;gap:8px;
+  padding:28px 0 18px;text-align:center}
+.ac-hero .ac-mark{width:64px;height:64px;border-radius:20px;display:flex;
+  align-items:center;justify-content:center;color:var(--on-brand);
+  background:linear-gradient(135deg,var(--brand),var(--brand2));
+  box-shadow:0 8px 22px rgba(0,0,0,.28)}
+.ac-hero .ac-mark .ico{width:30px;height:30px;font-size:30px}
+.ac-hero .ac-title{font-size:calc(17px * var(--fs-scale,1) * var(--fs-user,1));
+  font-weight:700;color:var(--text);margin-top:2px}
+.ac-hero .ac-sub{font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));
+  color:var(--sub);line-height:1.6;max-width:280px}
+
+/* 表单卡片 */
+.ac-card{display:flex;flex-direction:column;gap:12px;padding:16px;
+  border-radius:14px;background:var(--panel2);border:1px solid var(--line)}
+
+/* 单个字段 */
+.ac-field{display:flex;flex-direction:column;gap:6px}
+.ac-field .ac-lab{font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));
+  font-weight:600;color:var(--txt-mid)}
+.ac-field input{height:42px;border-radius:10px;border:1px solid var(--line);
+  background:var(--fill-06);color:var(--text);padding:0 12px;
+  font-size:calc(14px * var(--fs-scale,1) * var(--fs-user,1));
+  font-family:inherit;outline:none;box-sizing:border-box;width:100%}
+.ac-field input::placeholder{color:var(--sub)}
+/* 聚焦态：描边用品牌色，与全站输入框风格一致 */
+.ac-field input:focus{border-color:var(--brand);background:var(--fill-08)}
+/* 错误态：字段下方的红字提示 */
+.ac-field .ac-err{font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));
+  color:var(--danger);min-height:14px;line-height:1.4}
+
+/* 密码框：右侧「显示/隐藏」小按钮 */
+.ac-field .ac-pw-wrap{position:relative;display:flex;align-items:center}
+.ac-field .ac-pw-wrap input{padding-right:52px}
+.ac-field .ac-pw-eye{position:absolute;right:6px;height:30px;padding:0 10px;
+  border:none;background:transparent;color:var(--sub);
+  font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));
+  font-weight:600;border-radius:8px;cursor:pointer}
+.ac-field .ac-pw-eye:active{background:var(--fill-10)}
+
+/* 主按钮（登录/注册） */
+.ac-btn{height:44px;border-radius:11px;border:none;font-family:inherit;
+  font-size:calc(14px * var(--fs-scale,1) * var(--fs-user,1));font-weight:700;
+  color:var(--on-brand);background:linear-gradient(135deg,var(--brand),var(--brand2));
+  cursor:pointer;transition:opacity .16s ease}
+.ac-btn:active{opacity:.82}
+/* 加载中/禁用：降透明度并禁止点击 */
+.ac-btn[disabled]{opacity:.55;pointer-events:none}
+
+/* 次要按钮（切换登录/注册、取消） */
+.ac-btn.sec{background:transparent;border:1px solid var(--line);color:var(--text)}
+.ac-btn.sec:active{background:var(--panel2)}
+
+/* 底部切换行：没有账号？去注册 */
+.ac-switch{display:flex;align-items:center;justify-content:center;gap:6px;
+  font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub)}
+.ac-switch button{border:none;background:transparent;color:var(--brand);
+  font-family:inherit;font-weight:700;cursor:pointer;padding:4px 2px;
+  font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1))}
+.ac-switch button:active{opacity:.7}
+
+/* 提示条：接口未接（本地模式）说明 */
+.ac-note{display:flex;gap:8px;padding:10px 12px;border-radius:10px;
+  background:var(--fill-06);border:1px solid var(--line);
+  font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));
+  color:var(--sub);line-height:1.6}
+.ac-note .ico{flex:0 0 auto;width:14px;height:14px;font-size:14px;margin-top:1px;
+  color:var(--txt-mid)}
+
+/* ---------------------------------------------------------------- 账号主页 */
+/* 已登录状态：顶部账号卡片 */
+.ac-hero-card{display:flex;align-items:center;gap:12px;padding:16px;
+  border-radius:14px;background:var(--panel2);border:1px solid var(--line)}
+.ac-hero-card .ac-av{width:56px;height:56px;border-radius:50%;flex:0 0 auto;
+  overflow:visible;position:relative;display:flex;align-items:center;justify-content:center;
+  background:var(--fill-10);color:var(--txt-mid);cursor:pointer}
+/* 头像图片自己负责裁成圆形：父级改成 overflow:visible 是为了让右下角的编辑角标
+   能露出圆外，若仍用 overflow:hidden，角标会被裁掉一半。 */
+.ac-hero-card .ac-av img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
+.ac-hero-card .ac-av:active{opacity:.78}
+.ac-hero-card .ac-av .ico{width:26px;height:26px;font-size:26px}
+.ac-hero-card .ac-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.ac-hero-card .ac-name{font-size:calc(15px * var(--fs-scale,1) * var(--fs-user,1));
+  font-weight:700;color:var(--text);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ac-hero-card .ac-id{font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));
+  color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 分组标题 */
+.ac-sec-title{font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));
+  font-weight:700;color:var(--sub);padding:6px 4px 2px;letter-spacing:.02em}
+
+/* 同步数据清单：每项一行，右侧显示条数 */
+.ac-list{display:flex;flex-direction:column;border-radius:14px;
+  background:var(--panel2);border:1px solid var(--line);overflow:hidden}
+.ac-row{display:flex;align-items:center;gap:10px;padding:13px 14px;
+  border-bottom:1px solid var(--mine-line,var(--line))}
+.ac-row:last-child{border-bottom:none}
+.ac-row .ico{flex:0 0 auto;width:16px;height:16px;font-size:16px;color:var(--txt-mid)}
+.ac-row .ac-row-lab{flex:1;min-width:0;
+  font-size:calc(13.5px * var(--fs-scale,1) * var(--fs-user,1));
+  font-weight:600;color:var(--text)}
+.ac-row .ac-row-val{flex:0 0 auto;
+  font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub)}
+/* 未勾选同步的数据：整行降透明度，明确「不备份」 */
+.ac-row.off{opacity:.45}
+
+/* 云备份按钮区 */
+.ac-actions{display:flex;flex-direction:column;gap:10px;padding:2px 0 4px}
+/* 云备份主按钮：带云图标，视觉上比普通按钮更突出 */
+.ac-btn.cloud{display:flex;align-items:center;justify-content:center;gap:8px}
+.ac-btn.cloud .ico{width:17px;height:17px;font-size:17px}
+
+/* 上次备份时间 */
+.ac-last{font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));
+  color:var(--sub);text-align:center;line-height:1.6}
+
+/* 退出登录：危险操作，用红色描边而非实心红，避免误触的视觉压迫 */
+.ac-btn.danger{background:transparent;border:1px solid var(--danger);
+  color:var(--danger)}
+.ac-btn.danger:active{background:var(--fill-06)}
+
+/* ------------------------------------------- 账号卡片可点击态（b287） */
+/* 头像/昵称原本只是静态展示，用户点了没反应会以为坏了。
+   改为可点击后给明确的三重反馈：
+     ① :active 整卡轻微变暗 —— 告诉用户「这儿能按」
+     ② 右侧箭头 —— 暗示「点进去有更多」
+     ③ 头像右下角小笔标记 —— 单独强调头像可换
+   没有用 hover（移动端无效），全部走 :active。 */
+.ac-hero-card.tappable{cursor:pointer;transition:background .14s ease}
+.ac-hero-card.tappable:active{background:var(--panel)}
+/* 头像右下角的编辑标记：白色小圆点 + 笔图标，压在头像边缘 */
+.ac-hero-card .ac-av .ac-av-edit{position:absolute;right:-2px;bottom:-2px;
+  width:20px;height:20px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;background:var(--brand);color:var(--on-brand);
+  border:2px solid var(--panel2)}
+.ac-hero-card .ac-av .ac-av-edit .ico{width:10px;height:10px;font-size:10px}
+/* 卡片右侧箭头 */
+.ac-hero-card .ac-chev{flex:0 0 auto;color:var(--sub);display:flex;align-items:center}
+
+/* 昵称就地编辑：点昵称后原地变输入框，不跳页 */
+.ac-hero-card .ac-name-edit{display:flex;align-items:center;gap:6px}
+.ac-hero-card .ac-name-edit input{flex:1;min-width:0;height:30px;border-radius:8px;
+  border:1px solid var(--brand);background:var(--fill-06);color:var(--text);
+  padding:0 8px;font-size:calc(14px * var(--fs-scale,1) * var(--fs-user,1));
+  font-weight:700;font-family:inherit;outline:none;box-sizing:border-box}
+.ac-hero-card .ac-name-edit button{flex:0 0 auto;height:30px;padding:0 10px;
+  border-radius:8px;border:none;cursor:pointer;font-family:inherit;
+  font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));font-weight:700}
+.ac-hero-card .ac-name-edit button.ok{background:var(--brand);color:var(--on-brand)}
+.ac-hero-card .ac-name-edit button.no{background:var(--panel);color:var(--sub);
+  border:1px solid var(--line)}
+.ac-hero-card .ac-name-edit button:active{opacity:.8}
+
+/* 头像选择弹层 */
+.ac-avg-card{display:flex;flex-direction:column;gap:14px}
+.ac-avg-card .ac-avg-tip{font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));
+  color:var(--sub);line-height:1.6}
+
+/* ------------------------------------------- 资料编辑器弹框（b288） */
+/* 卡片右侧的「修改」按钮 */
+.ac-hero-card .ac-edit-btn{flex:0 0 auto;height:32px;padding:0 14px;
+  border-radius:9px;border:1px solid var(--line);background:var(--panel);
+  color:var(--text);font-family:inherit;font-weight:700;cursor:pointer;
+  font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1))}
+.ac-hero-card .ac-edit-btn:active{opacity:.78}
+
+/* 编辑器：头像预览 + 操作按钮 */
+.ac-edit-av-row{display:flex;align-items:center;gap:14px}
+.ac-edit-av{width:68px;height:68px;border-radius:50%;flex:0 0 auto;
+  overflow:hidden;display:flex;align-items:center;justify-content:center;
+  background:var(--fill-10);color:var(--txt-mid);border:1px solid var(--line)}
+.ac-edit-av img{width:100%;height:100%;object-fit:cover;display:block}
+.ac-edit-av .ico{width:30px;height:30px;font-size:30px}
+.ac-edit-av-ops{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+/* 小号次要按钮 */
+.ac-btn-sm{height:34px;font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1))}
+
+/* ------------------------------------------- 云同步按钮（b288） */
+/* 与「立即备份」并列但视觉降级：备份是常用动作，同步是偶尔用的补充。
+   用描边而非实心渐变，避免两个主按钮抢视觉焦点。 */
+.ac-btn.sync{display:flex;align-items:center;justify-content:center;gap:8px;
+  background:transparent;border:1px solid var(--line);color:var(--text)}
+.ac-btn.sync:active{background:var(--panel2)}
+.ac-btn.sync .ico{width:17px;height:17px;font-size:17px}
+
+/* ------------------------------------------- 云同步模式选择（b290） */
+/* 两张可点的选项卡片。选中态用品牌色描边 + 左侧竖条，
+   与全站「选中」语义一致（参考 .ditem.active 的做法）。 */
+.ac-pick{padding:12px 14px;border-radius:11px;border:1px solid var(--line);
+  background:var(--panel2);cursor:pointer;margin-bottom:8px;
+  transition:border-color .14s ease,background .14s ease}
+.ac-pick:active{opacity:.85}
+.ac-pick.on{border-color:var(--brand);box-shadow:inset 3px 0 0 var(--brand)}
+.ac-pick .ac-pick-t{font-size:calc(13.5px * var(--fs-scale,1) * var(--fs-user,1));
+  font-weight:700;color:var(--text);margin-bottom:3px}
+.ac-pick .ac-pick-t em{font-style:normal;font-weight:600;
+  color:var(--brand);font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));
+  margin-left:4px}
+.ac-pick .ac-pick-d{font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));
+  color:var(--sub);line-height:1.55}
+
+/* ------------------------------------------- 签到弹框（b293） */
+/* 图片区固定高度：随机图尺寸不定，不锁高会导致弹框每次弹出时高度跳动。
+   object-fit:cover 让不同比例都填满，不变形。 */
+.si-wrap{display:flex;flex-direction:column;gap:10px}
+.si-imgbox{width:100%;height:300px;border-radius:12px;overflow:hidden;
+  background:var(--fill-10);display:flex;align-items:center;justify-content:center}
+.si-imgbox img{width:100%;height:100%;object-fit:cover;display:block}
+.si-err{text-align:center;color:var(--sub);font-size:calc(12.5px*var(--fs-scale,1)*var(--fs-user,1));
+  line-height:1.7}
+.si-err span{font-size:calc(11.5px*var(--fs-scale,1)*var(--fs-user,1));opacity:.75}
+.si-meta{text-align:center;color:var(--sub);
+  font-size:calc(12px*var(--fs-scale,1)*var(--fs-user,1))}
+
+/* ------------------------------------------- 预设头像网格（b294） */
+/* 这里补齐 .avgrid 自己的样式。
+   之前只写了 HTML（class="avgrid"）却没写 CSS —— 全局的 .avopt 规则是
+   `.setcol button.avopt`（ui-rest.css:171），依赖 .setcol 父容器，
+   而账号编辑器的结构里没有 .setcol，于是：
+     · 按钮没有宽高和圆角 → 显示成一个空的长方块；
+     · <img> 没有尺寸 → 图片不显示，只剩边框。
+   这就是「预设头像全是空白」的原因。 */
+.avgrid{display:flex;flex-wrap:wrap;gap:9px;margin:6px 0 2px}
+.avgrid button.avopt{width:46px;height:46px;border-radius:50%;padding:0;
+  border:2px solid var(--line);background:var(--panel2);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;overflow:hidden;
+  flex:0 0 auto;transition:border-color .12s ease}
+.avgrid button.avopt img{width:100%;height:100%;object-fit:cover;
+  border-radius:50%;display:block}
+.avgrid button.avopt .ico{width:20px;height:20px;font-size:20px;color:var(--sub)}
+.avgrid button.avopt.on{border-color:var(--brand);
+  box-shadow:0 0 0 3px rgba(124,92,255,.22)}
+.avgrid button.avopt:active{opacity:.8}

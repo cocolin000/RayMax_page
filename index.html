@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>RayMaxPlayer</title>
+<!-- 状态栏配色：由 applyTheme() 随深/浅色切换更新，避免亮色主题下状态栏仍是纯黑 -->
+<meta name="theme-color" content="#0F1115">
+<script>
+(function(){
+  /* 字号按手机分辨率自适应：以 390 CSS px 为参考宽度，映射到 0.92~1.12 的全局字号倍率。
+     与系统「字体大小」设置解耦（原生侧已 setTextZoom(100) 且 fontScale=1.0）。 */
+  var REF = 390, MIN = 0.92, MAX = 1.12;
+  function scale(){
+    var w = window.innerWidth || REF;
+    if (window.screen && screen.width) { w = Math.min(w, screen.width); }
+    var s = w / REF;
+    if (s < MIN) { s = MIN; }
+    if (s > MAX) { s = MAX; }
+    return s;
+  }
+  function apply(){
+    try { document.documentElement.style.setProperty('--fs-scale', scale().toFixed(4)); } catch(e){}
+  }
+  apply();
+  window.addEventListener('resize', apply);
+  window.addEventListener('orientationchange', function(){ setTimeout(apply, 150); });
+})();
+</script>
+<!-- 首帧配色预置（b182）：必须在任何 <link rel=stylesheet> 之前同步执行。
+     背景：主题色/字体存在 localStorage，过去只在 22-footer.js 末尾的
+     applyAppearance() 里写入，等于「HTML+CSS 先按 base.css 的默认红渲染一帧，
+     等整个 JS 包跑完才改成用户选的颜色」。老设备上这段空档能到几十甚至上百毫秒，
+     表现为启动瞬间闪一下原始主题色（实测录屏：红→青，跨 1 帧以上）。
+     这里把「读 localStorage + 写 CSS 变量」提到 CSS 之前，首帧即是最终配色。
+     注意：颜色表与 12-mine.js 的 THEME_COLORS/FONT_FAMILIES/FONT_WEIGHTS 必须一致，
+     改一处要同步另一处（prepaint 必须独立于 JS bundle 才能最早执行，故不复用）。 -->
+<script>
+(function(){
+  try{
+    var COLORS = {
+      red:['#FF4D6D','#FF8A5B'], orange:['#FF7A33','#FFB347'],
+      blue:['#3D8BFF','#5AC8FA'], green:['#1FBF75','#5BE0A0'],
+      purple:['#8A5CF6','#B98CFF'], cyan:['#0FB5C9','#3FE0E8']
+    };
+    var FONTS = {
+      sys:"system-ui,-apple-system,'PingFang SC','Noto Sans CJK SC',sans-serif",
+      serif:"Georgia,'Songti SC','Noto Serif CJK SC',serif",
+      mono:"Menlo,Consolas,'Courier New',monospace"
+    };
+    var WEIGHTS = { light:'300', normal:'400', bold:'600' };
+    function get(k, d){ try{ var v = localStorage.getItem(k); return v === null ? d : v; }catch(e){ return d; } }
+    var st = document.documentElement.style;
+
+    /* 1) 主题色：主色 + 渐变副色 + 由主色推导的 rgba 变体 */
+    var ck = get('rmp_theme_color_v1', 'red');
+    var pair = COLORS[ck] || COLORS.red;
+    st.setProperty('--brand', pair[0]);
+    st.setProperty('--brand2', pair[1]);
+    var h = String(pair[0]).replace('#','');
+    if (h.length === 6){
+      var n = parseInt(h, 16);
+      if (isFinite(n)){
+        var rgb = ((n>>16)&255) + ',' + ((n>>8)&255) + ',' + (n&255);
+        st.setProperty('--brand-shadow', 'rgba(' + rgb + ',.75)');
+        st.setProperty('--brand-92', 'rgba(' + rgb + ',.92)');
+        st.setProperty('--brand-12', 'rgba(' + rgb + ',.12)');
+      }
+    }
+
+    /* 2) 深浅色：直接写 data-theme，避免暗色用户先看到亮色底。
+       auto 模式要问系统；原生桥 window.RMPTheme 此时通常已注入，
+       没有就退回媒体查询（与 12-mine.js 的降级顺序一致）。 */
+    var mode = get('rmp_theme_mode_v1', 'dark');
+    if (mode !== 'auto' && mode !== 'light' && mode !== 'dark') mode = 'dark';
+    var resolved = mode;
+    if (mode === 'auto'){
+      var sysDark = null;
+      try{ if (window.RMPTheme && typeof window.RMPTheme.systemDark === 'function') sysDark = !!window.RMPTheme.systemDark(); }catch(e){}
+      if (sysDark === null){
+        try{ sysDark = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); }catch(e){ sysDark = false; }
+      }
+      resolved = sysDark ? 'dark' : 'light';
+    }
+    document.documentElement.setAttribute('data-theme', resolved);
+    try{
+      var mc = document.querySelector('meta[name="theme-color"]');
+      if (mc) mc.setAttribute('content', resolved === 'dark' ? '#0F1115' : '#F5F6F8');
+    }catch(e){}
+
+    /* 3) 字体族/字重：同样提前，否则首屏会用默认字体再跳一次。
+       录屏里第 50 帧还能看到系统拼音体注音、第 51 帧才变正常，就是这个原因。 */
+    var fk = get('rmp_font_family_v1', 'sys');
+    st.setProperty('--font-family', FONTS[fk] || FONTS.sys);
+    var wk = get('rmp_font_weight_v1', 'normal');
+    var w = WEIGHTS[wk] || '400';
+    st.setProperty('--font-weight', w);
+    document.documentElement.setAttribute('data-fw', w);
+  }catch(e){}
+})();
+</script>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/player.css">
+<link rel="stylesheet" href="css/ui.css">
+<link rel="stylesheet" href="css/ui-cover.css">
+<link rel="stylesheet" href="css/ui-rest.css">
+<link rel="stylesheet" href="css/pages.css">
+<link rel="stylesheet" href="css/account.css">
+</head>
+<body>
+<script>
+/* 早期兜底：主日志系统（elogAdd）尚未定义时，先把错误暂存到 __ELOG_EARLY，
+   待 elogAdd 就绪后由全局钩子回灌到侧边栏「错误日志」。 */
+window.__ELOG_EARLY = window.__ELOG_EARLY || [];
+window.onerror = function(msg, src, line, col, err){
+  try {
+    window.__ELOG_EARLY.push({ msg: String(msg == null ? '' : msg), src: String(src == null ? '' : src),
+      line: line, col: col, stack: (err && err.stack) ? String(err.stack).slice(0, 300) : '' });
+    if (window.__ELOG_EARLY.length > 30) window.__ELOG_EARLY.shift();
+  } catch (e) {}
+  return false;
+};
+/* 全局禁止长按选择文本：拦截 selectstart / contextmenu（输入类元素除外），
+   并在长按（约 480ms）时清空可能已产生的选区，覆盖 CSS 兜不住的原生选择行为。 */
+(function(){
+  function allowSelect(el){
+    if(!el) return false;
+    var t=(el.tagName||'').toLowerCase();
+    if(t==='input'||t==='textarea') return true;
+    if(el.isContentEditable) return true;
+    return false;
+  }
+  document.addEventListener('selectstart', function(e){
+    if(!allowSelect(e.target)) e.preventDefault();
+  }, true);
+  document.addEventListener('contextmenu', function(e){
+    if(!allowSelect(e.target)) e.preventDefault();
+  }, true);
+  var pressTimer=null;
+  function clearPressTimer(){ if(pressTimer){ clearTimeout(pressTimer); pressTimer=null; } }
+  document.addEventListener('touchstart', function(e){
+    if(allowSelect(e.target)) return;
+    clearPressTimer();
+    pressTimer=setTimeout(function(){
+      try{ var s=window.getSelection(); if(s && s.removeAllRanges) s.removeAllRanges(); }catch(_){}
+    }, 480);
+  }, true);
+  document.addEventListener('touchend', clearPressTimer, true);
+  document.addEventListener('touchcancel', clearPressTimer, true);
+  document.addEventListener('touchmove', clearPressTimer, true);
+})();
+</script>
+<div class="pages" id="pages">
+<section class="page on" id="pageHome">
+<header>
+  <div class="brand" id="brandTitle"><span class="dot"></span><small id="brandVer">RayMaxPlayer v1.1.6</small></div>
+  <div class="searchbar" id="searchbar">
+    <!-- b230：type 必须是 text。用 search 时 WebView 会渲染原生蓝色清除按钮，
+         它不受主题控制、样式与另两个搜索框（订阅/文档）的自定义 ✕ 不一致。
+         这里补一个同款清除按钮，三处行为统一。 -->
+    <div class="kw-wrap">
+      <input id="kw" type="text" placeholder="输入影视名，如：哆啦A梦" autocomplete="off">
+      <span class="kw-clr" id="kwClr" style="display:none"></span>
+    </div>
+    <button id="btn">搜索</button>
+  </div>
+  <!-- 搜索历史面板（b188）：聚焦且输入为空时展开，绝对定位在搜索框正下方。
+       必须挂在 .searchbar 外面！base.css 里有 `.searchbar button{height:44px;padding:0 18px;
+       background:紫色渐变}` 这条后代选择器，面板里的条目和历史「清空」按钮都是 <button>，
+       放在里面会被一起套成 44px 高的紫色大按钮（用户看到的巨大色块就是这么来的）。 -->
+  <div class="shist" id="shist"></div>
+  <!-- 影视片库分类按钮已移除：影视模式仅展示搜索结果 -->
+  <!-- <div class="libtabs" id="libtabs">
+    <button class="ltab" data-cat="search">搜索</button>
+    <button class="ltab active" data-cat="20">电影</button>
+    <button class="ltab" data-cat="21">剧集</button>
+    <button class="ltab" data-cat="22">动漫</button>
+    <button class="ltab" data-cat="23">综艺</button>
+  </div> -->
+  <div class="status" id="status">输入影视名开始搜索</div>
+</header>
+  <main id="main">
+  <div class="empty"><span class="big" data-ico="movie"></span>输入影视名开始搜索<br>自动匹配网盘资源并解析直链播放</div>
+</main>
+</section>
+<!-- 分类页：源选择 + 该源分类列表 + 片库展示 -->
+<section class="page" id="pageCat">
+  <!-- b108（方案B）：源tab栏 + 分类tab栏移出 #catBody，作为固定头部不参与滚动。
+       滚动容器仍是 #catBody（保持既有 scrollTop 记忆/返回顶部/下拉刷新逻辑不变）。
+       头部内容由 renderCatPage() 写入 #catHead。 -->
+  <div class="cat-head" id="catHead"></div>
+  <div class="cat-body" id="catBody">
+    <!-- b85 下拉刷新指示器：放在影片列表内部（分类标签栏之后、片库网格之前），
+         正式渲染时由 renderCatPage() 拼进 catBody 的 html（本段只是「还没选源」初始态的副本）。
+         跟手高度由 --pull 控制，文案由 JS 改写。 -->
+    <div class="cat-pull" id="catPull"><span class="cpi">↓</span><span class="cpt">下拉刷新</span></div>
+    <div class="cat-empty">
+      <span class="big" data-ico="compass"></span>请先选择播放源
+      <span class="sub">在上方列表选择播放源，随后显示该源的分类</span>
+    </div>
+  </div>
+</section>
+<!-- 源管理：快捷切换卡 + 源管理页（承接原抽屉内源管理） -->
+<!-- 源管理页：仅保留源列表页体。原顶部「播放源」快捷切换框与右上「＋ 新增源」已移除，
+     新增 / 导入 / 使用方法入口在页头右上角「更多」菜单里；
+     导出改为「勾选若干源 → 批量条 → 导出」，勾选几个就导出几个。 -->
+<section class="page" id="pageSrc">
+  <!-- 固定区：标题 / 统计 / 搜索 / 筛选不参与滚动，源列表在 #srcBody 内单独滚。
+       与分类页 #catHead + #catBody 同构，避免「滑列表整个页面上移」。 -->
+  <div class="src-head" id="srcHead"></div>
+  <div class="page-body src-body" id="srcBody"></div>
+  <!-- 批量操作条宿主：不参与滚动区布局，自身不占位（内部 .sm-selbar 绝对定位） -->
+  <div id="smSelBarHost" style="position:absolute;inset:0;pointer-events:none"></div>
+</section>
+<!-- 直链：手动添加的播放地址（m3u8 / mp4 / 直播流）。与源管理同构：固定头 + 独立滚动体。 -->
+<section class="page" id="pageLive">
+  <div class="src-head" id="liveHead"></div>
+  <!-- 校验进度条宿主：独立于 liveBody，避免每次进度刷新都重绘整个频道列表 -->
+  <div id="liveChkBarHost" style="flex:0 0 auto"></div>
+  <!-- 订阅/直链条目的「更多」浮层宿主：fixed 定位，不参与列表文档流，
+       放在卡片的 inline 位置会把卡片撑高 -->
+  <div id="liveMenuHost"></div>
+  <div class="page-body src-body" id="liveBody"></div>
+</section>
+<!-- 我的：原抽屉其余功能（历史/收藏/设置/错误日志）+ 协议/关于 -->
+<section class="page" id="pageMine">
+  <!-- b287：整块头部可点，进入「设置 → 账号」（改昵称/头像、云备份）。
+       加箭头是为了让「能点」这件事有视觉线索，否则用户不会想到去点。 -->
+  <div class="mine-head tappable" id="mineHeadTap" role="button" tabindex="0" aria-label="账号设置">
+    <div class="avatar" id="drawerAvatar" data-ico="user"></div>
+    <div class="mine-info">
+      <div class="uname" id="drawerName">未登录用户</div>
+      <div class="usub" id="drawerSub">本地模式 · 数据仅存本机</div>
+    </div>
+    <!-- b293：右侧箭头改为「签到」入口。箭头本身没有信息量（用户点一次就知道能进），
+         换成签到既能表达动作，又多一个可用功能点。 -->
+    <button class="mh-signin" id="mineSigninBtn" type="button" aria-label="签到">签到</button>
+  </div>
+  <div class="mine-menu" id="mineMenu">
+    <button class="ditem" id="dnavHistory" type="button"><span class="ic" data-ico="history"></span>历史播放</button>
+    <button class="ditem" id="dnavFav" type="button"><span class="ic" data-ico="star"></span>我的收藏</button>
+    <button class="ditem" id="dnavDl" type="button"><span class="ic" data-ico="download"></span>下载缓存<span class="dl-badge" id="dnavDlN"></span></button>
+    <button class="ditem" id="dnavUpdate" type="button"><span class="ic updic" data-ico="update"></span>检查版本更新</button>
+    <button class="ditem" id="dnavSetting" type="button"><span class="ic" data-ico="settings"></span>设置</button>
+    <button class="ditem" id="dnavLog" type="button" style="display:none"><span class="ic" data-ico="warning"></span>错误日志<span class="elog-badge" id="dnavLogN"></span></button>
+  </div>
+  <div class="page-body" id="mineBody"></div>
+  <!-- 我的页底部固定区（b51）：免责声明 / 关于 / 版本号 三行组成一个整体，
+       位于列表之后并始终贴底（协议·关于一行居中并排、中间细竖线分隔、
+       背景透明、按钮宽度只比文本略大；版本行紧随其下，样式与二者一致）。
+       版本文本格式：「版本 vX.Y.Z bN」。 -->
+  <div class="mine-set" id="mineSet">
+    <div class="mset-row">
+      <button class="mset-btn" id="setAgree" type="button">用户协议与免责声明</button>
+      <span class="mset-sep" aria-hidden="true"></span>
+      <button class="mset-btn" id="setAbout" type="button">关于 RayMaxPlayer</button>
+    </div>
+    <!-- id/类名（setVersionRow / .vval）保持不变：Peak 隐藏入口连点 5 次依赖它 -->
+    <div class="mset-row mset-ver" id="setVersionRow"><span class="vval">版本 v1.1.7 b328</span></div>
+  </div>
+</section>
+</div>
+<button class="to-top" id="toTop" aria-label="返回顶部" data-ico="arrow-up"></button>
+
+<nav class="tabbar" id="tabbar">
+  <button class="tbi on" type="button" data-tab="home"><span class="tb-i" data-ico="home"></span><span class="tb-l">首页</span></button>
+  <button class="tbi" type="button" data-tab="cat"><span class="tb-i" data-ico="compass"></span><span class="tb-l">分类</span></button>
+  <button class="tbi" type="button" data-tab="src"><span class="tb-i" data-ico="link"></span><span class="tb-l">源管理</span></button>
+  <button class="tbi" type="button" data-tab="live"><span class="tb-i" data-ico="tv"></span><span class="tb-l">订阅</span></button>
+  <button class="tbi" type="button" data-tab="mine"><span class="tb-i" data-ico="user"></span><span class="tb-l">我的</span></button>
+</nav>
+
+<div class="dlg-mask" id="dlgMask">
+  <div class="dlg">
+    <div class="dlg-h"><span class="t" id="dlgTitle"></span><button class="dlg-x" id="dlgClose" type="button" data-ico="close"></button></div>
+    <div class="dlg-b" id="dlgBody"></div>
+    <!-- 弹窗底部按钮区（b51）：由 openDlg(title, html, opts) 的 opts.buttons 渲染；
+         无按钮时自动隐藏。「不同意」在左，右侧组（同意 / 不再提示）相邻靠右。 -->
+    <div class="dlg-f" id="dlgFoot" style="display:none"></div>
+  </div>
+</div>
+
+
+<div class="player" id="player">
+  <!-- poster 必须设：WebView 在 <video> 没有 src 或尚未渲染首帧时，
+       会画一个内置的「黑底 + 大三角」默认占位。调用链里 removeAttribute('src')
+       （切集/重连时）会短暂进入这个状态，loading 遮罩移除的瞬间也会露出来 ——
+       表现为「加载成功后闪一下原生封面」。设了 poster 后这两种情况都显示这张图，
+       与 .ld-cover 的封面完全一致，切换无感知。
+       data URI 内联的理由同 .ld-cover：页面以 loadDataWithBaseURL 注入，
+       相对路径会被解析成 https://shortplay.local/img/... 而 404。 -->
+  <video id="video" playsinline webkit-playsinline preload="auto"></video>
+  <div class="pl-top" id="plTop">
+    <button class="pl-back" id="back" data-ico="back"></button>
+    <div class="pl-title" id="ptitle"></div>
+    <button class="pl-ep" id="plEp"><span data-ico="menu"></span>菜单</button>
+    <div class="pl-top-menu" id="plTopMenu">
+      <button data-act="ep">选集</button>
+      <button data-act="jump" id="plMenuJump">进度跳转</button>
+      <button data-act="cast" id="plMenuCast">投屏</button>
+      <button data-act="pip" id="plMenuPip">小窗播放</button>
+      <button data-act="auto" id="plMenuAuto">自动连播：关</button>
+      <button data-act="scale" id="plMenuScale">画面尺寸：默认</button>
+    </div>
+    <!-- b101：画面尺寸（显示比例）选择。默认/原始/拉伸/填充/16:9/4:3 六档，
+         与用户给的参考图一致；点选项立即生效并收起面板。 -->
+    <div class="pl-scale-panel" id="plScalePanel">
+      <div class="pl-scale-title">画面尺寸</div>
+      <div class="pl-scale-row" id="plScaleRow">
+        <button data-fit="contain" data-mode="default">默认</button>
+        <button data-fit="none" data-mode="origin">原始</button>
+        <button data-fit="fill" data-mode="stretch">拉伸</button>
+        <button data-fit="cover" data-mode="full">填充</button>
+        <button data-fit="ratio169" data-mode="169">16:9</button>
+        <button data-fit="ratio43" data-mode="43">4:3</button>
+      </div>
+    </div>
+  </div>
+  <div class="pl-center" id="plCenter">
+    <button id="plPlay"></button>
+  </div>
+  <div class="pl-bottom" id="plBottom">
+    <div class="pl-seek">
+      <div class="pl-track" id="plTrack">
+        <div class="pl-rail"></div>
+        <div class="pl-fill" id="plFill"></div>
+        <div class="pl-dot" id="plDot"></div>
+        <input type="range" id="plRange" min="0" max="1000" value="0" step="1">
+      </div>
+    </div>
+    <div class="pl-bar">
+      <button class="pl-icon" id="plToggle"></button>
+      <span class="pl-time" id="plCur">00:00</span>
+      <span class="pl-time pl-tcap">/</span>
+      <span class="pl-time" id="plDur">00:00</span>
+      <div class="pl-right">
+        <button id="plMute">🔊</button>
+        <div class="pl-speed" id="plSpeed">
+          <div class="pl-speed-menu" id="plSpeedMenu">
+            <button data-rate="2.5">2.5x</button>
+            <button data-rate="2">2.0x</button>
+            <button data-rate="1.5">1.5x</button>
+            <button data-rate="1">1.0x</button>
+            <button data-rate="0.75">0.75x</button>
+          </div>
+          <button class="pl-speed-btn" id="plSpeedBtn">1.0x</button>
+        </div>
+        <button id="plFull" title="全屏"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 15v5h-5M15 4h5v5M9 20H4v-5"/></svg></button>
+      </div>
+    </div>
+  </div>
+  <div class='pl-clock' id='plClock'><span id='plClockTime'>--:--</span><i id='plClockBat' class='pl-bat'>--</i></div>
+  <div class="pl-mini" id="plMini"><i id="plMiniFill"></i></div>
+  <button class="pl-lock" id="plLock">🔓</button>
+  <div class="pl-hint" id="hint"></div>
+  <div class="pl-gesture" id="plGesture"></div>
+  <div class="loading" id="loading">
+    <div class="ld-cover"></div>
+    <div class="ld-bar"><span class="spinner"></span><span id="loadingTxt">正在解析播放地址…</span></div>
+  </div>
+  <div class="pl-jump" id="plJumpPanel">
+    <div class="jmask" id="plJumpMask"></div>
+    <div class="jbox">
+      <div class="jhead">
+        <div class="jt">进度跳转<small class="jscope" id="plJumpScope"></small></div>
+        <button class="jx" id="plJumpClose" data-ico="close"></button>
+      </div>
+      <div class="jform jedit">
+        <div class="jline jtime">
+          <span class="jlab">起点</span>
+          <input id="plJumpFromH" type="text" inputmode="numeric" placeholder="时">
+          <span class="jcolon">:</span>
+          <input id="plJumpFromM" type="text" inputmode="numeric" placeholder="分">
+          <span class="jcolon">:</span>
+          <input id="plJumpFromS" type="text" inputmode="numeric" placeholder="秒">
+        </div>
+        <div class="jline">
+          <span class="jlab">跳转</span>
+          <input id="plJumpDelta" type="text" inputmode="numeric" placeholder="秒数 如 90 或 -15">
+          <button id="plJumpAdd">添加</button>
+        </div>
+        <div class="jline jfromnote"><span class="jtips">起点留空 = 以当前进度为基准（只能手动跳）</span></div>
+      </div>
+      <div class="jform jskip">
+        <div class="jline jskiprow">
+          <span class="jlab">片头</span>
+          <input id="plSkipHead" type="text" inputmode="numeric" placeholder="秒数">
+          <button class="jsk on" id="plSkipHeadSw">开</button>
+          <span class="jlab jlab2">片尾</span>
+          <input id="plSkipTail" type="text" inputmode="numeric" placeholder="秒数">
+          <button class="jsk on" id="plSkipTailSw">开</button>
+        </div>
+        <div class="jline jskipnote"><span class="jtips">按本剧保存：片头仅在本集从头起播时跳（续播不受影响）；片尾到点后开自动连播则直接下一集，否则暂停</span></div>
+      </div>
+      <div class="jlist" id="plJumpList"></div>
+    </div>
+  </div>
+
+  <div class="pl-jump" id="plCastPanel">
+    <div class="jmask" id="plCastMask"></div>
+    <div class="jbox">
+      <div class="jhead">
+        <div class="jt">投屏到设备<small class="jscope" id="plCastScope"></small></div>
+        <button class="jx" id="plCastClose" data-ico="close"></button>
+      </div>
+      <div class="jform">
+        <div class="jline">
+          <button id="plCastRefresh">重新搜索</button>
+          <span class="jtip" id="plCastTip">需手机与电视处于同一 WiFi</span>
+        </div>
+      </div>
+      <div class="jlist" id="plCastList"></div>
+    </div>
+  </div>
+
+  <div class="pl-drawer" id="plDrawer">
+    <div class="mask" id="plMask"></div>
+    <div class="panel">
+      <div class="dhead">
+        <div class="dt" id="plDrawerTitle">选集</div>
+        <button class="dx" id="plDrawerClose" data-ico="close"></button>
+      </div>
+      <div class="dlines" id="plDrawerLines"></div>
+      <div class="dgrid" id="plDrawerGrid"></div>
+    </div>
+  </div>
+</div>
+
+  <div class="pl-jump" id="plJumpAdmin">
+    <div class="jmask" id="plJumpAdminMask"></div>
+    <div class="jbox">
+      <div class="jhead">
+        <div class="jt">跳转管理<small class="jscope" id="plJumpAdminScope"></small></div>
+        <button class="jx" id="plJumpAdminClose" data-ico="close"></button>
+      </div>
+      <div class="jlist" id="plJumpAdminList"></div>
+    </div>
+  </div>
+<script>window.__PEAK_PROXY_PORT__ = %PEAK_PROXY_PORT%;</script>
+<script src="js/app.bundle.js"></script>
+</body>
+</html>

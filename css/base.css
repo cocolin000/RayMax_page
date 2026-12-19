@@ -1,0 +1,518 @@
+/* ===== base.css =====
+   基础：主题变量、全局字体、重置与通用排版
+   阶段2.2：从 index.html 的 <style> 原样搬出，未改一个字符。
+   注意：文件加载顺序即层叠顺序，不要调整 <link> 的先后。 */
+
+/* ===== 内置字体：霞鹜文楷（b257）=====
+   许可证：SIL Open Font License 1.1（见 assets/fonts/OFL.txt），
+   允许随应用分发与嵌入，不可单独售卖字体本身。
+
+   体积处理：原始 TTF 24.7MB 直接内置会让 APK 从 2.9MB 涨到 27.6MB。
+   已用 pyftsubset 按「GB2312 全集 + ASCII + 常用标点/符号/假名」
+   子集化成 3.4MB（保留 7650 个字符）。生僻字不在子集内，
+   由 FONT_FAMILIES 里的兜底字体渲染，不会出现方块。
+
+   路径 ../fonts/ ：本文件在 assets/css/ 下，字体在 assets/fonts/ 下。
+
+   font-display:swap —— 字体没加载完时先用系统字体显示，
+   加载完自动替换。不用 block：那会让文字在字体到达前完全不可见
+   （FOIT），3.4MB 在慢设备上可能要几百毫秒，开屏会看到一片空白。 */
+@font-face{
+  font-family:'LXGWWenKai';
+  src:url('../fonts/LXGWWenKai-Regular.ttf') format('truetype');
+  font-weight:100 900;      /* 单一字重文件，声明范围以兼容任意 font-weight 设置 */
+  font-style:normal;
+  font-display:swap;
+}
+  /* ===== 主题变量 =====
+     语义分层：
+       --bg/--panel/--panel2/--line  结构与分隔
+       --text/--sub                  文字两级
+       --brand/--brand2              主题色（可被外观页覆盖）
+       --fill-N                      叠层填充（暗色下是白色半透明，亮色下翻转为黑色半透明）
+       --overlay-N                   遮罩（两套主题都用黑色，仅透明度不同）
+       --txt-strong/--txt-mid        不经 --text 的固定文字色（历史遗留，统一收敛）
+     切换方式：<html data-theme="dark|light">，跟随系统时由 JS 解析后写入同一属性。 */
+  :root{
+    /* 主题色（外观页会覆盖这两个变量） */
+    --brand:#FF4D6D; --brand2:#FF8A5B; --ok:#39D98A;
+    /* b250：强调态块（筛选胶囊选中 / 分类选中 / 主按钮）统一走主题色。
+       改造前这些块用 --btn-solid（暗色 #2A2F3A、亮色 #EDF1F8），
+       是一团与主题无关的黑/灰底 —— 切换主题色时它们纹丝不动，
+       看起来像「只换了一半皮」。
+       --brand 由外观页写到 :root 上，这里用变量引用就能自动跟随，
+       不必在外观页再下发一份。想恢复旧观感把它改回 var(--btn-solid) 即可。 */
+    --accent-solid:var(--brand);
+    --accent-solid-text:#fff;
+    /* 亮色为默认兜底，暗色在下面覆盖 */
+    --bg:#F5F6F8; --panel:#FFFFFF; --panel2:#FFFFFF; --line:#E2E5EC;
+    --mine-line:#E2E5EC;   /* b282：浅色下与 --line 相同即可 */
+    --text:#1A1D24; --sub:#6B7385;
+    /* 叠层填充：亮色主题用黑色半透明做层次 */
+    --fill-04:rgba(0,0,0,.03); --fill-05:rgba(0,0,0,.04); --fill-055:rgba(0,0,0,.045);
+    --fill-06:rgba(0,0,0,.05);
+    --fill-07:rgba(0,0,0,.06); --fill-08:rgba(0,0,0,.07); --fill-09:rgba(0,0,0,.08);
+    --fill-10:rgba(0,0,0,.09); --fill-12:rgba(0,0,0,.11); --fill-14:rgba(0,0,0,.13);
+    --fill-16:rgba(0,0,0,.15); --fill-18:rgba(0,0,0,.17); --fill-20:rgba(0,0,0,.19);
+    --fill-22:rgba(0,0,0,.21); --fill-24:rgba(0,0,0,.23); --fill-28:rgba(0,0,0,.27);
+    --fill-34:rgba(0,0,0,.32);
+    --fill-1:rgba(0,0,0,.08); --fill-2:rgba(0,0,0,.16); --fill-9:rgba(0,0,0,.7);
+    --fill-90:rgba(255,255,255,.9); --fill-92:rgba(255,255,255,.92);
+    /* 遮罩层 */
+    --overlay-28:rgba(0,0,0,.28); --overlay-45:rgba(0,0,0,.45);
+    --overlay-50:rgba(0,0,0,.5);  --overlay-55:rgba(0,0,0,.55);
+    --overlay-60:rgba(0,0,0,.6);  --overlay-62:rgba(0,0,0,.62);
+    --overlay-66:rgba(0,0,0,.66); --overlay-78:rgba(0,0,0,.78);
+    --overlay-82:rgba(0,0,0,.82);
+    /* 文字色（历史硬编码收敛） */
+    --txt-strong:#12161E; --txt-mid:#C7D1E0; --txt-dim:#9AA4B2;
+    /* 功能色 */
+    --danger:#FF6B6B; --warn:#FFD76A; --link:#5AC8FA;
+    /* 语义色细分（比 --danger 更弱的错误色、更弱的成功色等） */
+    --danger-soft:#FF9C9C; --danger-mid:#FF8A8A; --danger-strong:#FF6B6B;
+    --ok-soft:#8FD0A8; --ok-strong:#7BE0A0;
+    --warn-soft:#FFC07A; --warn-mid:#FFC15B;
+    --link-soft:#8EC5FF;
+    --danger-bg:rgba(255,90,90,.14); --danger-bg2:rgba(255,90,90,.12);
+    --danger-bd:rgba(255,128,128,.28); --danger-bg3:rgba(255,128,128,.16);
+    --ok-bg:rgba(120,230,160,.16); --ok-bd:rgba(123,224,160,.30);
+    --link-bg:rgba(122,190,255,.15); --link-bg2:rgba(122,190,255,.14);
+    --brand-bd:#7ABEFF;
+    --header-grad:linear-gradient(160deg,#1B1F29 0%,#0F1115 100%);
+    --btn-solid:#EDF1F8; --btn-solid-line:#C7D1E0; --btn-solid-text:#12161E;
+    /* 结构性固定色（两套主题共享或需单独覆盖） */
+    --c-22262F:#22262F; --c-3D4350:#3D4350; --c-000:#000;
+    --c-D7DCE6:#D7DCE6; --c-CFD6E2:#CFD6E2; --c-6b7684:#6b7684;
+    --on-brand:#fff;
+    /* 由 applyThemeColor() 按当前主题色动态写入：主色的阴影/半透明版本 */
+    --brand-shadow:rgba(255,77,109,.75);
+    --brand-92:rgba(255,77,109,.92);
+    --brand-12:rgba(255,77,109,.12);
+    /* 用户可调：字重与字体族（外观页写入行内样式覆盖）。
+       system-ui 跟随系统字体；form 控件也统一继承（见全局统一字体规则）。 */
+    --font-family:system-ui,-apple-system,'PingFang SC','Noto Sans CJK SC',sans-serif;
+    --font-weight:400;
+    --fs-user:1;
+    /* 带透明度的面板色（暗色下为深色半透明，亮色下为白色半透明） */
+    --panel-a-94:rgba(255,255,255,.94); --panel-a-95:rgba(255,255,255,.95);
+    --panel-a-96:rgba(255,255,255,.96); --panel-a-97:rgba(255,255,255,.97);
+    --panel-a-99:rgba(255,255,255,.99);
+    --panel2-a-86:rgba(255,255,255,.86); --panel2-a-94:rgba(255,255,255,.94);
+
+
+  }
+  /* 暗色主题：原来的配色，作为 data-theme="dark" 覆盖 */
+  html[data-theme="dark"]{
+    --bg:#0F1115; --panel:#171A21; --panel2:#1E222B; --line:#2A2F3A;
+    /* b282：列表行分隔线专用（比 --line 亮一档）。
+       --line 在深色下与背景对比度仅 1.41:1，列表行的横线几乎不可见；
+       这里提到 #3A4150（1.85:1）让「我的」页一级菜单与二级设置页的行分隔线
+       都能看清。不动 --line 本身是因为它被全站 118 处引用。
+       浅色主题下沿用 --line（#E2E5EC 在浅底上已经足够清楚）。 */
+    --mine-line:#3A4150;
+    --text:#E8EAF0; --sub:#9AA3B2;
+    --fill-04:rgba(255,255,255,.04); --fill-05:rgba(255,255,255,.05);
+    --fill-055:rgba(255,255,255,.055);
+    --fill-06:rgba(255,255,255,.06); --fill-07:rgba(255,255,255,.07);
+    --fill-08:rgba(255,255,255,.08); --fill-09:rgba(255,255,255,.09);
+    --fill-10:rgba(255,255,255,.10); --fill-12:rgba(255,255,255,.12);
+    --fill-14:rgba(255,255,255,.14); --fill-16:rgba(255,255,255,.16);
+    --fill-18:rgba(255,255,255,.18); --fill-20:rgba(255,255,255,.20);
+    --fill-22:rgba(255,255,255,.22); --fill-24:rgba(255,255,255,.24);
+    --fill-28:rgba(255,255,255,.28); --fill-34:rgba(255,255,255,.34);
+    --fill-1:rgba(255,255,255,.10); --fill-2:rgba(255,255,255,.20);
+    --fill-9:rgba(255,255,255,.90);
+    --panel-a-94:rgba(18,22,30,.94); --panel-a-95:rgba(18,22,30,.95);
+    --panel-a-96:rgba(18,22,30,.96); --panel-a-97:rgba(18,22,30,.97);
+    --panel-a-99:rgba(18,22,30,.99);
+    --panel2-a-86:rgba(30,34,44,.86); --panel2-a-94:rgba(30,34,44,.94);
+
+    --fill-90:rgba(255,255,255,.9); --fill-92:rgba(255,255,255,.92);
+    --txt-strong:#eaf0f7; --txt-mid:#c7d1e0; --txt-dim:#9aa4b2;
+    --warn:#FFD76A; --link:#5AC8FA;
+    --header-grad:linear-gradient(160deg,#1B1F29 0%,#0F1115 100%);
+    --btn-solid:#EDF1F8; --btn-solid-line:#C7D1E0; --btn-solid-text:#12161E;
+
+  }
+  /* 亮色主题下按钮实心样式需要反过来 */
+  html[data-theme="light"]{
+    --header-grad:linear-gradient(160deg,#FFFFFF 0%,#F0F2F6 100%);
+    --btn-solid:#2A2F3A; --btn-solid-line:#2A2F3A; --btn-solid-text:#FFFFFF;
+    --txt-strong:#1A1D24; --txt-mid:#3A4152; --txt-dim:#6B7385;
+    --danger:#D9374A; --warn:#B8791A; --link:#0A7EA4;
+    /* 语义色在亮底上要压暗，否则对比度不足 */
+    --danger-soft:#C0392B; --danger-mid:#C0392B; --danger-strong:#C0392B;
+    --ok-soft:#1E8449; --ok-strong:#1E8449;
+    --warn-soft:#9A6414; --warn-mid:#9A6414;
+    --link-soft:#0A7EA4;
+    --danger-bg:rgba(214,48,60,.10); --danger-bg2:rgba(214,48,60,.08);
+    --danger-bd:rgba(214,48,60,.30); --danger-bg3:rgba(214,48,60,.12);
+    --ok-bg:rgba(30,132,73,.12); --ok-bd:rgba(30,132,73,.32);
+    --link-bg:rgba(10,126,164,.12); --link-bg2:rgba(10,126,164,.10);
+    --brand-bd:#0A7EA4;
+    --c-22262F:#FFFFFF; --c-3D4350:#D8DCE4;
+    --c-D7DCE6:#2A2F3A; --c-CFD6E2:#2A2F3A; --c-6b7684:#6B7385;
+    --on-brand:#fff;
+
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  /* 全局禁止长按选择文本：长按不再触发系统选择/复制菜单 */
+  *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  /* 输入类元素仍需可选中与编辑，否则无法填写 */
+  input,textarea,[contenteditable="true"]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+  html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--text);-webkit-text-size-adjust:100%;text-size-adjust:100%;
+    font-family:var(--font-family);font-weight:var(--font-weight)}
+  /* 字重只作用于容器默认值；各级标题/按钮已显式声明 font-weight，
+     这里用 inherit 让用户选择的字重能渗透到未显式声明的地方。 */
+  body{display:flex;flex-direction:column;overflow:hidden;font-family:inherit;font-weight:inherit}
+  /* ===== 全局统一字体 =====
+     问题：form 控件（button/input/select/textarea）不参与 CSS 字体继承，
+     它们由 UA 样式表强制成系统字体。所以「外观 → 字体」只对正文生效，
+     按钮/输入框仍是系统字体，出现两套字体并存的割裂观感。
+     修法：显式给全部 form 控件指定 var(--font-family)。
+     排除项：代码/标识符类元素刻意用等宽（.sm-rule、.md-doc code 及其子级），
+     这些保留自身声明，不被统一覆盖。 */
+  button,input,select,textarea,optgroup{
+    font-family:var(--font-family);
+  }
+  .sm-rule, .md-doc code, .md-doc pre, .sm-rule *{
+    font-family:ui-monospace,Menlo,Consolas,monospace;
+  }
+  /* 用户字重：对已显式 font-weight 的关键文本做归一化处理，
+     否则选「粗」只有未声明字重的地方生效，观感不一致。 */
+  html[data-fw="300"] .ttitle, html[data-fw="300"] .tlabel{font-weight:400}
+  html[data-fw="600"] .ttitle, html[data-fw="600"] .tlabel{font-weight:700}
+  /* 顶部内边距 = 状态栏高度 + 少量呼吸空间。
+     --sat 由原生注入（已换算为 CSS px）；未注入时用 env() 兜底。
+     额外间距取 2px：状态栏本身即视觉留白，再多会显得空旷（6px 仍偏松）。 */
+  /* position:relative 是搜索历史面板（.shist）的定位锚点 ——
+     面板挂 header 下沿（top:100%），不依赖 .searchbar 的盒模型，header 内边距变化也不会错位。 */
+  header{position:relative;padding:calc(var(--sat,env(safe-area-inset-top)) + 2px) calc(var(--sar,env(safe-area-inset-right)) + 16px) 12px calc(var(--sal,env(safe-area-inset-left)) + 16px);
+    background:var(--header-grad);border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:center;gap:8px;font-size:calc(19px * var(--fs-scale,1) * var(--fs-user,1));font-weight:700;letter-spacing:.5px}
+  .brand .dot{width:9px;height:9px;border-radius:50%;background:linear-gradient(135deg,var(--brand),var(--brand2));
+    box-shadow:0 0 10px var(--brand-shadow)}
+  .brand small{font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));font-weight:400;color:var(--sub);margin-left:2px}
+  .ptab{margin-top:10px;width:100%;height:34px;border:none;border-radius:10px;
+    background:linear-gradient(135deg,var(--brand),var(--brand2));color:var(--on-brand);
+    font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;cursor:pointer}
+  .ptab:active{opacity:.82}
+  /* b280：出现动画，同上（动态创建/移除的浮层） */
+  .pwd-mask{position:fixed;inset:0;z-index:1000;background:var(--overlay-62);display:flex;align-items:center;justify-content:center;
+    animation:rmDialogMaskIn .2s ease-out both}
+  .pwd-mask .pwd-box{animation:rmDialogPanelIn .22s cubic-bezier(.4,0,.2,1) both}
+  .pwd-box{width:78%;max-width:320px;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .pwd-t{font-size:calc(14px * var(--fs-scale,1) * var(--fs-user,1));color:var(--text);margin-bottom:10px}
+  .pwd-in{width:100%;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--fill-06);color:var(--text);padding:0 12px;font-size:calc(14px * var(--fs-scale,1) * var(--fs-user,1));outline:none;box-sizing:border-box}
+  .pwd-ops{display:flex;gap:8px;margin-top:12px}
+  .pwd-ops button{flex:1;height:34px;border-radius:10px;font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1))}
+
+  .libtabs{margin-top:8px;display:none;gap:6px;overflow-x:auto}
+  .libtabs.show{display:flex}
+  .ltab{flex:1;min-width:62px;height:32px;border-radius:9px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--sub);font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;transition:all .18s}
+  .ltab.active{background:linear-gradient(135deg,var(--brand),var(--brand2));color:var(--on-brand);border-color:transparent}
+  .ltab:active{opacity:.82}
+  .searchbar{margin-top:12px;display:flex;gap:8px;align-items:center}
+  /* b230：input 外层包一层，用于绝对定位清除按钮。
+     input 自己不再 flex:1，改由 .kw-wrap 承担伸缩 —— 否则清除按钮会挤在
+     input 外侧占掉一行宽度。
+
+     b233 修复「搜索框贴边」：.kw-wrap 自己必须也有 min-width:0。
+     flex 项的默认 min-width 是 auto（= 内容固有宽度），嵌套 flex 时
+     只有内层 input 设了 min-width:0 不够 —— 外层仍被内容撑住不肯收缩，
+     整行随之溢出，表现为输入框顶到屏幕左边缘、按钮被挤出右边界。 */
+  .searchbar .kw-wrap{flex:1 1 0;min-width:0;position:relative;display:block}
+  .searchbar .kw-wrap input{width:100%;height:44px;box-sizing:border-box;
+    padding:0 38px 0 14px}
+  .searchbar .kw-clr{position:absolute;right:6px;top:50%;transform:translateY(-50%);
+    width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    color:var(--sub);cursor:pointer;font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1))}
+  .searchbar .kw-clr:active{opacity:.6}
+  .searchbar .kw-clr .ico{width:10.5px;height:10.5px}
+  /* 注意：不要在这里写 flex:1 —— input 现在位于 .kw-wrap(block) 内，
+     flex 属性对它无效；宽度由 width:100% 决定（见上方 .kw-wrap input）。
+     padding 也由上面那条负责（要给右侧清除按钮留位）。 */
+  .searchbar input{height:44px;width:100%;border-radius:12px;border:1px solid var(--line);background:var(--panel2);
+    color:var(--text);font-size:calc(15px * var(--fs-scale,1) * var(--fs-user,1));outline:none;transition:border-color .18s}
+  .searchbar input:focus{border-color:var(--brand)}
+  /* flex:0 0 auto 防止按钮被输入框挤压变形（窄屏/大字号时会塌成一条） */
+  .searchbar button{height:44px;padding:0 18px;border:none;border-radius:12px;flex:0 0 auto;
+    font-size:calc(15px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;color:var(--on-brand);
+    background:linear-gradient(135deg,var(--brand),var(--brand2));}
+  .searchbar button:active{opacity:.82}
+  .status{margin-top:8px;font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub);min-height:16px;line-height:16px}
+  /* b101：首页连按返回键的「再按一次返回键退出」提示。
+     原生 Toast 优先；这段是网页兜底（无桥接时），
+     固定贴底居中，不参与文档流，不遮挡首页内容。 */
+  .exit-toast{position:fixed;left:50%;bottom:64px;transform:translateX(-50%) translateY(6px);
+    max-width:78vw;padding:9px 16px;border-radius:18px;background:var(--overlay-82);color:var(--on-brand);
+    font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));line-height:1.3;white-space:nowrap;
+    opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease;z-index:99999}
+  .exit-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .status.err{color:var(--danger)}
+  /* Peak 入口独立一行（b97）：不再挤在搜索栏右侧，解锁后显示在输入框下方 */
+  .peakbar{margin-top:8px;display:flex;justify-content:center}
+  .peakbar .mtab{height:34px;padding:0 22px;border:none;border-radius:17px;font-size:calc(14px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;color:var(--brand);background:var(--panel2);border:1px solid var(--line)}
+  .peakbar .mtab:active{opacity:.7}
+  .peakbar .mtab.active{color:var(--on-brand);background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent}
+  main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 12px calc(var(--sab,env(safe-area-inset-bottom)) + 20px)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;
+    display:flex;flex-direction:column;transition:transform .15s}
+  .card:active{transform:scale(.975)}
+  .cover{position:relative;width:100%;aspect-ratio:3/4;background:var(--c-22262F);overflow:hidden}
+  /* 封面区层级（自下而上）：占位符 0 → 图片 1 → 角标/集数 2。
+     必须显式分层：img 一旦抬到 z-index:1，同层叠上下文里 z-index:auto 的
+     .badge/.ep 就会被它盖住（表现为「有封面就看不到角标」）。
+     占位符保持 0：图片加载成功时盖住它，加载失败 img 被 onerror 隐藏后它自然露出。 */
+  .cover img{width:100%;height:100%;object-fit:cover;display:block;position:relative;z-index:1}
+  .cover .ph{position:absolute;inset:0;z-index:0;display:flex;align-items:center;justify-content:center;
+    color:var(--c-3D4350);font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1))}
+  .badge{position:absolute;top:8px;left:8px;z-index:2;padding:2px 7px;border-radius:6px;font-size:calc(10px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;
+    background:var(--brand-92);color:var(--on-brand)}
+  .badge.gray{background:rgba(90,98,115,.9)}
+  .ep{position:absolute;bottom:8px;right:8px;z-index:2;padding:2px 7px;border-radius:6px;font-size:calc(10px * var(--fs-scale,1) * var(--fs-user,1));
+    background:var(--overlay-66);color:var(--on-brand)}
+  .info{padding:9px 10px 11px;display:flex;flex-direction:column;gap:5px;flex:1}
+  .title{font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));line-height:1.35;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;
+    -webkit-box-orient:vertical;overflow:hidden;min-height:35px}
+  .meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub)}
+  .tag{padding:1px 6px;border-radius:5px;background:var(--panel2);border:1px solid var(--line)}
+  /* b315：.score 靠右对齐。
+     卡片底部那行 .meta 里有「备注/标签」和「查看剧集」，
+     原来全是左起排，标签短的时候「查看剧集」会贴在最左边，
+     两张卡片并排时位置参差不齐（标签长度不同）。
+     margin-left:auto 把它推到行尾，同一行内右对齐。
+     4 处调用（分类页/搜索/短剧搜索/排行榜）的 .score 都是 .meta 的最后一个子项，
+     且 .meta 是 flex 容器，所以统一生效、不会破坏任何一处排版。
+     行内只有它自己时（无标签），auto 会把它对到最右 —— 正是想要的效果。 */
+  .score{color:var(--ok);font-weight:600;margin-left:auto}
+  .empty{text-align:center;color:var(--sub);font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));padding:60px 20px;line-height:1.9}
+  /* b239：不设 opacity，改用 color 降对比度。
+     父级 opacity 会让子树先栅格化，细描边图标（Lucide 1.17px）会在
+     位图降采样中被抹掉 —— 与源卡片停用态是同一个坑。 */
+  .empty .big{font-size:calc(34px * var(--fs-scale,1) * var(--fs-user,1));display:block;margin-bottom:10px;
+    color:var(--txt-mid)}
+  .empty .big .ico{opacity:1}
+  .loadmore{display:flex;justify-content:center;padding:16px 0 6px}
+  .loadmore button{height:38px;padding:0 28px;border-radius:12px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--text);font-size:calc(13.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600}
+  .loadmore button:active{opacity:.75}
+  /* 加载中/没有更多 等纯文字态（b253）。
+     必须与「加载更多」按钮态等高，否则从按钮切到文字时容器矮 21px，
+     页面内容整体变短，滚动位置被浏览器往上校正 —— 表现为
+     「点加载更多，画面往上跳一下」。
+     对照按钮态：外层 padding 16+6 + 按钮 38 = 60px。
+     下面这条：padding 16+6 + 内容行 38 = 60px。
+     用 line-height:38px 撑满而不是写死 height：文字被缩放到
+     --fs-user 后行高会变，写死 height 会让文字上下不居中。 */
+  .loadmore.done{display:flex;align-items:center;justify-content:center;
+    color:var(--sub);font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));
+    padding:16px 0 6px;min-height:38px;line-height:38px;box-sizing:content-box;
+    /* 透明边框补上按钮那 1px 上下边框，否则总高仍差 2px */
+    border:1px solid transparent}
+  .detail{display:flex;flex-direction:column;gap:12px}
+  .backline{display:flex;align-items:center;gap:10px}
+  /* b231：返回按钮改纯图标后收窄成正方形，不再留左右内边距 ——
+     原来 padding:0 12px 是为「返回」两个字留白，纯图标下会显得空旷，
+     且 flex 居中不生效时文字会换行（图上文字掉到图标下方就是这个原因）。 */
+  .backline button{height:32px;min-width:32px;padding:0 9px;border-radius:9px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--text);font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;
+    display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;gap:4px}
+  .backline button .ico{width:12px;height:12px}
+  .backline .dtag{font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub);
+    flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .peakdetail{display:flex;flex-direction:column;gap:12px}
+  .pinfo{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
+  .pname{font-size:calc(15.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:700;line-height:1.4;margin-bottom:9px;word-break:break-word}
+  .pgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
+  .prow{display:flex;align-items:center;gap:6px;font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));min-width:0}
+  .plabel{color:var(--sub);flex:0 0 auto}
+  .pval{color:var(--text);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pdesc{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));
+    line-height:1.65;color:var(--sub);white-space:pre-wrap;word-break:break-word}
+  .psec{font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:700;color:var(--sub);padding:2px 2px 0}
+  /* b280：出现动画，同上（动态创建/移除的浮层） */
+  .peak-modal{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;
+    animation:rmDialogMaskIn .2s ease-out both}
+  .peak-modal-mask{position:absolute;inset:0;background:var(--overlay-62)}
+  .peak-modal .peak-modal-box{animation:rmDialogPanelIn .22s cubic-bezier(.4,0,.2,1) both}
+  .peak-modal-box{position:relative;width:88%;max-width:400px;max-height:80vh;display:flex;flex-direction:column;
+    background:var(--panel2);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .peak-modal-head{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .peak-modal-title{flex:1;min-width:0;font-size:calc(14px * var(--fs-scale,1) * var(--fs-user,1));font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .peak-modal-close{width:28px;height:28px;flex:0 0 auto;border-radius:50%;border:1px solid var(--line);
+    background:transparent;color:var(--sub);font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1))}
+  .peak-modal-body{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:9px;
+    -webkit-overflow-scrolling:touch}
+  .mrow{display:flex;gap:8px;font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));line-height:1.5;align-items:flex-start}
+  .mlabel{flex:0 0 62px;color:var(--sub)}
+  .mval{flex:1;min-width:0;color:var(--text);font-weight:600;word-break:break-all}
+  .mval a{color:var(--brand);text-decoration:none}
+  .mcopy{flex:0 0 auto;margin-left:6px;font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--brand);border:1px solid var(--line);
+    border-radius:5px;padding:1px 6px;background:transparent}
+  .msec{font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:700;color:var(--sub);margin-top:4px}
+  .mempty{font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub);text-align:center;padding:14px 0}
+  .mline{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border:1px solid var(--line);
+    border-radius:10px;background:var(--fill-04)}
+  .mline .mlhead{display:flex;align-items:center;gap:8px}
+  .mline .mlidx{flex:0 0 auto;width:18px;height:18px;line-height:18px;text-align:center;border-radius:5px;
+    font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:700;color:var(--sub);background:var(--fill-07)}
+  .mline .mlname{flex:1;min-width:0;font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mline .mltype{flex:0 0 auto;font-size:calc(10px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub);padding:1px 6px;border-radius:5px;
+    background:var(--fill-06);border:1px solid var(--line)}
+  .mline .mlplay{flex:0 0 auto;font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));font-weight:700;color:var(--ok)}
+  .murl{font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));line-height:1.5;color:var(--sub);word-break:break-all;padding-left:26px}
+  .murl a{color:var(--brand);text-decoration:none}
+  .mempty-inline{color:var(--sub);opacity:.7}
+  .dhead{display:flex;gap:12px}
+  .dcover{width:112px;flex:0 0 auto;aspect-ratio:3/4;border-radius:12px;overflow:hidden;background:var(--c-22262F);
+    position:relative}
+  /* 同 .cover img：图片压住占位符（占位符 z-index:0，图片 1） */
+  .dcover img{width:100%;height:100%;object-fit:cover;display:block;position:relative;z-index:1}
+  .dcover .ph{position:absolute;inset:0;z-index:0;display:flex;align-items:center;justify-content:center;color:var(--c-3D4350);font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1))}
+  .dinfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+  .dname{font-size:calc(16px * var(--fs-scale,1) * var(--fs-user,1));font-weight:700;line-height:1.35}
+  .dmeta{font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub);line-height:1.7}
+  /* 本地详情页「上次看到第N集」（b99）：用品牌色区别于上面两行灰色统计信息，
+     一眼能找到「从哪继续看」。只在有播放记录时渲染，无记录不留空行。 */
+  .dmeta.dlast{color:var(--brand);font-weight:600}
+  /* 导演 / 演员：单独一行，超长单行截断（演员常十几个人），点击弹出完整内容。
+     用 nowrap+ellipsis 而不是 -webkit-line-clamp：这里只需要一行，前者省略号更干净。 */
+  .dmeta-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;
+    margin-top:2px}
+  .dmeta-sub:active{opacity:.82}
+  /* 简介默认截断 4 行，点击弹出完整简介浮层 */
+  .dblurb{font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub);line-height:1.65;display:-webkit-box;-webkit-line-clamp:4;
+    -webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+  .dblurb:active{opacity:.82}
+  /* 完整简介浮层 */
+  /* ===== b280：弹窗共用出现动画 =====
+     定义在 base.css（最先加载的基础文件），供三个文件的浮层共同引用：
+       pages.css .dlg-mask / base.css .pwd-mask / .peak-modal / .blurb-mask
+     @keyframes 是文档级全局作用域，只要文档中存在即可被任意规则引用。
+     放这里而不是 pages.css 的原因：base.css 里的规则若引用 pages.css 的
+     keyframes，会形成「跨文件隐式依赖」—— 将来有人以为 keyframes 只服务
+     .dlg-mask 而删掉它，base.css 这三个浮层的动画会静默失效且无任何报错。
+     方向统一为「遮罩淡入 + 面板 scale(.94→1) 从中心浮出」。
+     起始 .94 而非 0：从 0 放大显得廉价，.94 是克制的呼吸感。 */
+  @keyframes rmDialogMaskIn{from{opacity:0}to{opacity:1}}
+  @keyframes rmDialogPanelIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
+  /* b280：出现动画（关闭瞬间消失）。
+     这三个浮层与 .dlg-mask 不同：它们没有 display:none → flex 的切换，
+     而是每次 open 时 createElement 后 appendChild 进 body、close 时 removeChild。
+     所以元素「首次渲染」就是被插入 DOM 的那一刻，animation 会自动播放一遍，
+     CSS 侧只需挂上 animation 即可，JS 完全不用改。
+     动画与阶段1 统一：遮罩淡入 + 面板 scale(.94→1) 从中心浮出。 */
+  .blurb-mask{position:fixed;inset:0;z-index:1200;background:var(--overlay-66);display:flex;
+    align-items:center;justify-content:center;padding:20px;
+    animation:rmDialogMaskIn .2s ease-out both}
+  .blurb-mask .blurb-box{animation:rmDialogPanelIn .22s cubic-bezier(.4,0,.2,1) both}
+  .blurb-box{width:100%;max-width:420px;max-height:72vh;display:flex;flex-direction:column;
+    background:var(--panel2);border:1px solid var(--line);border-radius:14px;overflow:hidden;
+    box-shadow:0 12px 36px rgba(0,0,0,.6)}
+  .blurb-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .blurb-title{flex:1;min-width:0;font-size:calc(14px * var(--fs-scale,1) * var(--fs-user,1));font-weight:700}
+  .blurb-close{width:30px;height:30px;padding:0;border-radius:9px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--sub);font-size:calc(14px * var(--fs-scale,1) * var(--fs-user,1));line-height:1.25}
+  .blurb-close:active{opacity:.8}
+  .blurb-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    padding:12px 14px calc(var(--sab,env(safe-area-inset-bottom)) + 16px);
+    font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));color:var(--text);line-height:1.75;white-space:pre-wrap;word-break:break-word}
+  .sec-title{font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;margin:2px 0}
+  .srcline{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+  .srcline button{flex:0 0 auto;height:32px;padding:0 14px;border-radius:9px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--sub);font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;white-space:nowrap}
+  .srcline button.active{background:linear-gradient(135deg,var(--brand),var(--brand2));color:var(--on-brand);
+    border-color:transparent}
+  .epgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}
+  .epbtn{height:38px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--text);
+    font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px}
+  .epbtn:active{background:var(--brand);color:var(--on-brand)}
+  .rank-list{display:flex;flex-direction:column;gap:8px}
+  .rank-item{display:flex;align-items:center;gap:12px;padding:11px 12px;background:var(--panel);
+    border:1px solid var(--line);border-radius:12px;transition:transform .15s}
+  .rank-item:active{transform:scale(.985)}
+  .rk{width:28px;height:28px;flex:0 0 auto;border-radius:9px;display:flex;align-items:center;justify-content:center;
+    font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:700;background:var(--panel2);color:var(--sub)}
+  .rk.top1{background:linear-gradient(135deg,var(--danger-strong),var(--brand2));color:var(--on-brand)}
+  .rk.top2{background:linear-gradient(135deg,var(--brand2),var(--warn-mid));color:var(--warn-soft)}
+  .rk.top3{background:linear-gradient(135deg,var(--warn-mid),var(--warn-soft));color:var(--warn-soft)}
+  .rk-main{flex:1;min-width:0}
+  .rk-title{font-size:calc(13.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rk-tags{font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rk-new{display:inline-block;padding:0 4px;margin-right:4px;border-radius:4px;font-size:calc(9px * var(--fs-scale,1) * var(--fs-user,1));font-weight:700;
+    background:var(--brand-92);color:var(--on-brand);vertical-align:1px}
+  .rk-num{text-align:right;flex:0 0 auto}
+  .rk-total{font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:700;color:var(--brand)}
+  .rk-day{font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub);margin-top:3px}
+  .player{position:fixed;left:0;top:0;right:0;bottom:0;width:100%;height:100%;margin:0;padding:0;
+    background:var(--c-000);z-index:50;display:none;flex-direction:column;align-items:stretch;
+    justify-content:center;overflow:hidden;box-sizing:border-box}
+
+  /* ===================================================================
+     ===== 图标通用样式（b230）=====
+
+     三套图标库共用这几条规则，切换时不用改 CSS：
+       · .ico       Lucide / 内联 SVG 的外壳，靠 currentColor 跟随文字色
+       · [data-ico] 容器默认行为修正
+
+     关键约束：图标必须用 em 还是 px？
+       用 1em —— 图标尺寸跟随字号，这样「外观 → 字号」调整时图标和文字
+       同步缩放。但 .ico 的 width/height 各自设 1em 之外还要 flex 保护：
+       在 flex 容器里 SVG 会被压扁，必须 flex:0 0 auto。
+     =================================================================== */
+
+  /* 内联 SVG 图标（current / lucide 两套都走这里）
+     颜色一律 currentColor：不必为每个图标写配色，跟随父元素即可，
+     深浅色主题切换也自动生效。 */
+  /* 描边型图标（大多数）：只描边不填充 */
+  /* 尺寸用 1em：图标跟随字号，外观页调字号时图标同步缩放。
+     （b238 曾改成固定 16px，是因为误判了「图标消失」的原因；
+       真正原因是父级 opacity 栅格化，见 .sm-card.off 的说明。） */
+  .ico{width:1em;height:1em;flex:0 0 auto;display:inline-block;
+    vertical-align:-0.125em;fill:none;stroke:currentColor;
+    /* b236：强制几何精确渲染。
+       为什么需要：Lucide 这类描边图标在 14px 尺寸下，stroke-width:2 经
+       24→14 缩放后实际只有约 1.17px。高 DPI 屏 + 非整数缩放时，
+       抗锯齿可能把这条线采样成透明，表现为图标「闪一下就消失」
+       （只在描边型图标库出现，填充型不受影响 —— 与用户反馈吻合）。
+       geometricPrecision 关掉「为性能牺牲精度」的优化路径。
+       注意不要加 vector-effect:non-scaling-stroke —— 它会让 stroke-width
+       固定在 2 个 CSS 像素而不随 viewBox 缩放，14px 的图标会明显变粗。 */
+    shape-rendering:geometricPrecision}
+
+  /* 描边型图标在小尺寸下需要更粗的线才能看清。
+     14px 图标 + 24 网格 + stroke-width:2 = 实际 1.17px，接近「消失」阈值；
+     提到 2.4 后约 1.4px，既能看清又不会糊成一团。
+     用 CSS 覆盖而不是改 SVG 属性：CSS 优先级更高，一处改动全库生效，
+     且不影响 current 里那些已经调好的实心图标。 */
+  .ico:not(.fill){stroke-width:2.4}
+
+  /* 实心型图标（play/pause/edit/more/star）：必须显式覆盖 fill。
+     为什么不能只靠 SVG 上的 fill="currentColor" 属性：
+     CSS 声明优先级永远高于 presentation attribute，上面 .ico 的
+     fill:none 会把它盖掉 —— 结果是 fill 型图标既无填充、又无 stroke，
+     整个不可见（b231 首版「编辑/更多按钮空白」就是这个）。
+     这里用 :not() 之外的独立类做区分，避免依赖内联样式。 */
+  .ico.fill{fill:currentColor;stroke:none}
+
+  /* data-ico 占位容器：注入前是空的，撑不开布局会让按钮跳一下。
+     给一个最小尺寸保证占位期间占着位置。 */
+  [data-ico]:empty{display:inline-block;width:1em;height:1em}
+
+
+  /* 各容器里的图标尺寸微调：这些位置的按钮较小，1em 会显得偏大 */
+  /* 各容器的图标尺寸（b231：整体缩小 1/4）。
+     原来按 24px 网格取整数（22/18/44/20），实测偏大、视觉压迫感强；
+     统一乘 0.75 后：16.5 / 13.5 / 33 / 15。
+     保留一位小数而非取整：等比缩放才能让各处的「图标:文字」比例一致，
+     各自四舍五入会让底栏和抽屉的相对大小失衡。 */
+  .tb-i .ico{width:16.5px;height:16.5px;font-size:16.5px}
+  .ditem .ic .ico{width:13.5px;height:13.5px;font-size:13.5px}
+  .empty .big .ico,
+  .cat-empty .big .ico{width:33px;height:33px;font-size:33px}
+  .subhead .bk .ico{width:13.5px;height:13.5px;font-size:13.5px}
+  .pl-back .ico{width:15px;height:15px;font-size:15px}
+  .avatar .ico{width:15px;height:15px;font-size:15px}

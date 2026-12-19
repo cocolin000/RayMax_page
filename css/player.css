@@ -1,0 +1,462 @@
+/* ===== player.css =====
+   播放器：浮层配色、顶栏、控制条、手势、防误触锁、进度面板
+   阶段2.2：从 index.html 的 <style> 原样搬出，未改一个字符。
+   注意：文件加载顺序即层叠顺序，不要调整 <link> 的先后。 */
+  /* ===== 播放器浮层配色：锁定深色语义，不跟随页面主题 =====
+     播放器控件是叠在视频画面上的浮层，而视频画面颜色不可控（影视内容多为暗色）。
+     若跟随浅色主题把文字改深、边框改黑，遇到暗色画面就完全看不清。
+     因此这里在 .player 作用域内把「叠层填充 / 次要文字 / 面板 / 浮层色」整体重定义为
+     深色语义（白字 + 白色半透明边框 + 深色半透明底），与主题无关。
+     注意：范围只到直接压在视频上的控件；.pl-jump / .pl-drawer 是全屏遮罩面板，
+     不直接叠在画面上，仍跟随页面主题（见各自样式）。 */
+  .player{
+    --txt-mid:#E6EAF2;            /* 进度/总时长、提示文字：浅色主题下也保持浅色 */
+    --txt-dim:#C7D1E0;
+    --sub:#B9C2D0;
+    --fill-07:rgba(255,255,255,.10); --fill-09:rgba(255,255,255,.85);
+    --fill-12:rgba(255,255,255,.14); --fill-14:rgba(255,255,255,.20);
+    --fill-16:rgba(255,255,255,.18); --fill-18:rgba(255,255,255,.22);
+    --fill-20:rgba(255,255,255,.24); --fill-22:rgba(255,255,255,.26);
+    --fill-28:rgba(255,255,255,.34); --fill-34:rgba(255,255,255,.46);
+    /* 注意：这几个是历史遗留的独立命名（无前导 0），与上面 --fill-07 系列不同，
+       不能合并，否则播放键圆环 / 锁按钮 / 加载圈在浅色主题下会变黑。 */
+    --fill-2:rgba(255,255,255,.20);   /* 加载圈底环 */
+    --fill-9:rgba(255,255,255,.85);   /* 中央播放键圆环 */
+    --fill-92:rgba(255,255,255,.92);  /* 锁按钮图标 */
+    --panel-a-94:rgba(18,22,30,.94); --panel-a-96:rgba(18,22,30,.96);
+    --panel-a-97:rgba(18,22,30,.97);
+    --c-D7DCE6:#E6EAF2;           /* 菜单项文字 */
+  }
+  .player.show{display:flex}
+  .player video{display:block;width:100%;height:100%;margin:0;padding:0;background:var(--c-000);
+    object-fit:contain;object-position:center center;box-sizing:border-box}
+  /* ===== JZVideo 风格顶栏 ===== */
+  .pl-top{position:absolute;top:0;left:0;right:0;width:100%;margin:0;box-sizing:border-box;z-index:6;transition:opacity .25s;
+    padding:calc(var(--sat,env(safe-area-inset-top)) + 6px) 12px 22px;display:flex;align-items:center;gap:10px;
+    background:linear-gradient(180deg,rgba(0,0,0,.72),transparent)}
+  /* b230：图标化后改用 flex 居中（原因同 .subhead .bk） */
+  .pl-top .pl-back{width:38px;height:38px;border-radius:50%;border:none;background:var(--fill-18);
+    color:var(--on-brand);font-size:calc(20px * var(--fs-scale,1) * var(--fs-user,1));flex:0 0 auto;backdrop-filter:blur(4px);
+    display:inline-flex;align-items:center;justify-content:center}
+  .pl-top .pl-title{flex:1;min-width:0;font-size:calc(14px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;color:var(--on-brand);letter-spacing:.3px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+  /* b230：内容从「☰ 菜单」的纯文字变成「图标 + 菜单」，
+     用 inline-flex + gap 让两者基线对齐（字符时靠 line-height 就够了） */
+  .pl-top .pl-ep{display:none;height:32px;padding:0 13px;border-radius:16px;flex:0 0 auto;
+    border:1px solid var(--fill-34);background:var(--fill-16);color:var(--on-brand);
+    font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;backdrop-filter:blur(4px);
+    align-items:center;gap:5px}
+  .pl-top .pl-ep.show{display:inline-flex}
+  /* 菜单按钮里的 icon 比文字略小一点，跟 12px 字号的视觉重量匹配
+     （1em 会等于文字高，图标显得比文字还重） */
+  .pl-top .pl-ep .ico{width:10.5px;height:10.5px}
+  /* ===== 右上角集成菜单（选集 / 进度跳转 / 自动连播） ===== */
+  /* b279：下拉菜单「从顶部向下」滑出（关闭瞬间消失）。
+     同前两个 dialog：animation 而非 transition，保留 display:none/flex。
+     方向 translateY(-8px) → 0，暗示「从按钮下方拉出」。 */
+  .pl-top .pl-top-menu{position:absolute;top:calc(var(--sat,env(safe-area-inset-top)) + 46px);right:12px;
+    min-width:140px;display:none;flex-direction:column;gap:4px;padding:6px;
+    border-radius:12px;background:var(--panel-a-96);
+    border:1px solid var(--fill-14);box-shadow:0 6px 18px var(--overlay-55);z-index:12}
+  .pl-top .pl-top-menu.show{display:flex;animation:rmTopMenuIn .18s cubic-bezier(.4,0,.2,1) both}
+  @keyframes rmTopMenuIn{
+    from{opacity:0;transform:translateY(-8px)}
+    to{opacity:1;transform:translateY(0)}
+  }
+  .pl-top .pl-top-menu button{width:100%;height:34px;border-radius:9px;border:none;
+    background:transparent;color:var(--c-D7DCE6);font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;
+    text-align:left;padding:0 10px}
+  .pl-top .pl-top-menu button:active{opacity:.72}
+  .pl-top .pl-top-menu button.on{background:linear-gradient(135deg,var(--brand),var(--brand2));color:var(--on-brand)}
+  /* b101：画面尺寸面板（参照用户给的参考图：深底圆角 + 选中项红色高亮） */
+  .pl-scale-panel{position:absolute;top:calc(var(--sat,env(safe-area-inset-top)) + 46px);right:12px;
+    width:min(92vw,430px);display:none;flex-direction:column;gap:8px;padding:10px;
+    border-radius:12px;background:var(--panel-a-97);
+    border:1px solid var(--fill-14);box-shadow:0 6px 18px var(--overlay-55);z-index:13}
+  .pl-scale-panel.show{display:flex;animation:rmTopMenuIn .18s cubic-bezier(.4,0,.2,1) both}
+  .pl-scale-title{color:var(--txt-mid);font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));font-weight:700;padding:2px 4px}
+  .pl-scale-row{display:flex;gap:4px;padding:4px;border-radius:10px;background:var(--fill-07)}
+  .pl-scale-row button{flex:1 1 0;min-width:0;height:34px;border-radius:8px;border:none;
+    background:transparent;color:var(--c-D7DCE6);font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));
+    font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px}
+  .pl-scale-row button:active{opacity:.72}
+  .pl-scale-row button.on{background:linear-gradient(135deg,var(--brand),var(--brand2));color:var(--on-brand)}
+  .pl-top .pl-back:active,.pl-top .pl-ep:active{opacity:.7}
+  /* ===== 中央环形播放键 ===== */
+  .pl-center{position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;
+    pointer-events:none;transition:opacity .25s}
+  .pl-center button{width:66px;height:66px;border-radius:50%;border:2px solid var(--fill-9);
+    pointer-events:auto;background:var(--overlay-28);color:var(--on-brand);font-size:calc(19.5px * var(--fs-scale,1) * var(--fs-user,1));
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 0 18px var(--overlay-45);transition:transform .15s}
+  .pl-center button:active{transform:scale(.92)}
+  /* ===== 底部控制条（进度在上、按键在下） ===== */
+  .pl-bottom{position:absolute;left:0;right:0;bottom:0;width:100%;margin:0;box-sizing:border-box;z-index:6;transition:opacity .25s;
+    padding:18px 12px calc(var(--sab,env(safe-area-inset-bottom)) + 8px);
+    background:linear-gradient(0deg,var(--overlay-78),transparent)}
+  .pl-bar{display:flex;align-items:center;gap:8px}
+  .pl-bar .pl-icon{width:30px;height:30px;border:none;flex:0 0 auto;background:transparent;
+    color:var(--on-brand);font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));padding:0;
+    display:inline-flex;align-items:center;justify-content:center}
+  .pl-bar .pl-icon:active{opacity:.65}
+  .pl-time{font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-mid);flex:0 0 auto;font-variant-numeric:tabular-nums;
+    text-shadow:0 1px 2px rgba(0,0,0,.6)}
+  .pl-bar .pl-tcap{margin:0;color:var(--sub)}
+  .pl-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+  .pl-right button{width:30px;height:30px;border:none;background:transparent;color:var(--on-brand);
+    font-size:calc(16px * var(--fs-scale,1) * var(--fs-user,1));line-height:1;padding:0;
+    display:inline-flex;align-items:center;justify-content:center}
+  .pl-right button:active{opacity:.65}
+  /* ===== 进度跳转面板（入口已并入右上角集成菜单） ===== */
+  /* 定位说明（弹键盘不变形的关键）：
+     ① 覆盖层跟随「可视视口」(visualViewport → --vvt/--vvh)，而不是父容器 100%；
+        输入框聚焦时软键盘会把可视区顶上去/压矮，用 --vvt/--vvh 就能让面板始终落在
+        键盘上方的可见区域内，不会再把百分比高度算错、把面板挤扁。
+     ② 居中用 flex（父层 align/justify）而不是 absolute + translate(-50%,-50%)：
+        父层尺寸一变，translate 会带出亚像素抖动与整块位移，flex 居中则稳定。
+     ③ 键盘弹出时加 .kbd：面板贴顶、高度锁到可视区，输入框永远在键盘上方。 */
+  /* 进度跳转 / 选集抽屉：全屏遮罩面板，不直接压在视频画面上，应跟随页面主题。
+     但它们在 .player 内部，会继承 .player 锁定的「深色浮层」变量，因此这里逐项还原。
+     关键：必须写字面值，不能写 var(--fill-14) 之类——CSS 变量就近查找，
+     在 .player 内引用 --fill-14 仍然命中 .player 的覆盖值，等于没还原。 */
+  .pl-jump,.pl-drawer,
+  .pl-top .pl-top-menu,.pl-scale-panel,.pl-speed-menu{
+    --txt-mid:#C7D1E0; --txt-dim:#9AA4B2; --sub:#6B7385;
+    --fill-07:rgba(0,0,0,.06); --fill-12:rgba(0,0,0,.11); --fill-14:rgba(0,0,0,.13);
+    --fill-16:rgba(0,0,0,.15); --fill-18:rgba(0,0,0,.17); --fill-20:rgba(0,0,0,.19);
+    --fill-22:rgba(0,0,0,.21); --fill-28:rgba(0,0,0,.27); --fill-34:rgba(0,0,0,.32);
+    --fill-2:rgba(0,0,0,.16); --fill-9:rgba(0,0,0,.7); --fill-92:rgba(255,255,255,.92);
+    --panel-a-94:rgba(255,255,255,.94); --panel-a-96:rgba(255,255,255,.96);
+    --panel-a-97:rgba(255,255,255,.97); --c-D7DCE6:#2A2F3A;
+  }
+  /* 深色主题下这些面板要用深色底/浅文字，覆盖上面的浅色还原 */
+  html[data-theme="dark"] .pl-jump, html[data-theme="dark"] .pl-drawer,
+  html[data-theme="dark"] .pl-top .pl-top-menu,
+  html[data-theme="dark"] .pl-scale-panel,
+  html[data-theme="dark"] .pl-speed-menu{
+    --txt-mid:#c7d1e0; --txt-dim:#9aa4b2; --sub:#9AA3B2;
+    --fill-07:rgba(255,255,255,.07); --fill-12:rgba(255,255,255,.12); --fill-14:rgba(255,255,255,.14);
+    --fill-16:rgba(255,255,255,.16); --fill-18:rgba(255,255,255,.18); --fill-20:rgba(255,255,255,.20);
+    --fill-22:rgba(255,255,255,.22); --fill-28:rgba(255,255,255,.28); --fill-34:rgba(255,255,255,.34);
+    --fill-2:rgba(255,255,255,.20); --fill-9:rgba(255,255,255,.90); --fill-92:rgba(255,255,255,.92);
+    --panel-a-94:rgba(18,22,30,.94); --panel-a-96:rgba(18,22,30,.96);
+    --panel-a-97:rgba(18,22,30,.97); --c-D7DCE6:#E6EAF2;
+  }
+  /* b279：出现动画（关闭瞬间消失，不做动画）。
+     同 .dlg-mask：用 animation 而非 transition，因为 display 由 none 变 flex
+     时 transition 的起始值无法计算、不会触发，而 animation 会自动播放。
+     因此可以保留原本的 display:none/flex 写法：
+       · 关闭后彻底不渲染，不会拦截播放器点击（无需 pointer-events 兜底）
+       · 打开时浏览器重新渲染 → animation 自动跑一遍 */
+  .pl-jump{position:fixed;left:0;top:var(--vvt,0px);width:100%;height:var(--vvh,100%);
+
+    z-index:10;display:none;align-items:center;justify-content:center}
+  .pl-jump.show{display:flex;animation:rmJumpMaskIn .2s ease-out both}
+  .pl-jump.kbd{align-items:flex-start}
+  @keyframes rmJumpMaskIn{from{opacity:0}to{opacity:1}}
+  .pl-jump .jmask{position:absolute;inset:0;background:rgba(0,0,0,.6)}
+  .pl-jump .jbox{position:relative;left:auto;top:auto;flex:0 1 auto;
+    width:86%;max-width:360px;max-height:calc(var(--vvh,100vh) - 24px);
+    display:flex;flex-direction:column;
+    background:var(--panel);border:1px solid var(--fill-12);border-radius:14px;
+    box-shadow:0 12px 36px rgba(0,0,0,.6);overflow:hidden}
+  /* 面板「轻微放大浮出」。
+     --jb-scale 是静态基准：竖屏 1、横屏 .8（见下方 @media）。
+     --jb-from  是动画起始缩放：基准 × .94（横屏 .752）。
+     关键：@keyframes 的 to 必须用 var(--jb-scale) 而不是写死 scale(1)。
+     因为 animation-fill-mode:both 会让「终态」保持到动画之后，
+     若写死 1，横屏动画结束时面板会停在 scale(1)，.8 的横屏适配被冲掉。 */
+  .pl-jump{--jb-from:.94}
+  .pl-jump .jbox{transform:scale(var(--jb-scale,1))}
+  .pl-jump.show .jbox{animation:rmJumpPanelIn .22s cubic-bezier(.4,0,.2,1) both}
+  @keyframes rmJumpPanelIn{
+    from{opacity:0;transform:scale(var(--jb-from,.94))}
+    to{opacity:1;transform:scale(var(--jb-scale,1))}
+  }
+  .pl-jump.kbd .jbox{max-height:calc(var(--vvh,100vh) - 8px);margin:4px auto 0;border-radius:12px}
+  .pl-jump .jhead{display:flex;align-items:center;gap:8px;padding:12px 14px;
+    flex:0 0 auto;border-bottom:1px solid var(--line)}
+  .pl-jump .jhead .jt{flex:1;min-width:0;font-size:calc(13.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pl-jump .jhead .jt .jscope{font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));font-weight:400;color:var(--sub)}
+  .pl-jump .jhead .jx{width:28px;height:28px;border-radius:50%;border:none;flex:0 0 auto;
+    background:var(--panel2);color:var(--sub);font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));
+    display:inline-flex;align-items:center;justify-content:center}
+  /* jform 固定高度（flex:0 0 auto）：只有列表允许收缩，输入框永远保持原高，
+     不会因为面板变矮而被压扁成细条。 */
+  .pl-jump .jform{display:flex;flex-direction:column;gap:8px;padding:10px 12px;
+    flex:0 0 auto;border-bottom:1px solid var(--line)}
+  .pl-jump .jform .jline{display:flex;align-items:center;gap:6px}
+  .pl-jump .jform .jlab{flex:0 0 auto;width:26px;font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub)}
+  .pl-jump .jform .jcolon{color:var(--sub);font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600}
+  .pl-jump .jform .jtip{font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-dim);white-space:nowrap;margin-left:2px}
+  .pl-jump .jform input{height:32px;border-radius:8px;
+    border:1px solid var(--fill-16);background:var(--panel2);color:var(--text);
+    font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));padding:0 8px;outline:none}
+  .pl-jump .jform input::placeholder{color:var(--txt-dim)}
+  .pl-jump .jform .jline.jtime{gap:5px}
+  .pl-jump .jform input#plJumpFromH,.pl-jump .jform input#plJumpFromM,
+  .pl-jump .jform input#plJumpFromS{flex:1 1 0;width:auto;min-width:0;
+    text-align:center;padding:0 4px}
+  .pl-jump .jform input#plJumpDelta{flex:1;min-width:0}
+  .pl-jump .jform button{flex:0 0 auto;height:32px;padding:0 12px;border-radius:8px;border:none;
+    background:linear-gradient(135deg,var(--brand),var(--brand2));color:var(--on-brand);
+    font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600}
+  /* 片头/片尾跳过：与「起点/跳转」同排样式，右侧是开关键 */
+  .pl-jump .jform.jskip{gap:6px;padding-top:6px;border-bottom:none;padding-bottom:2px}
+  .pl-jump .jform.jskip input{flex:1;min-width:0}
+  /* 片头 + 片尾挤在同一行：标签(自适应) + 秒数(flex 均分) + 开关，四组共享一行宽度；
+     说明行仍单独占一行（横屏/键盘态隐藏）。 */
+  .pl-jump .jform .jskiprow{gap:5px}
+  .pl-jump .jform .jskiprow .jlab{width:auto;flex:0 0 auto;white-space:nowrap}
+  .pl-jump .jform .jskiprow .jlab2{margin-left:4px}
+  .pl-jump .jform .jskiprow input{flex:1 1 0;width:auto;min-width:0}
+  .pl-jump .jform .jsk{flex:0 0 auto;width:46px;height:32px;padding:0;border-radius:8px;
+    border:1px solid var(--fill-16);background:var(--panel2);color:var(--sub);
+    font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600}
+  .pl-jump .jform .jsk.on{background:linear-gradient(135deg,var(--brand),var(--brand2));
+    color:var(--on-brand);border-color:transparent}
+  .pl-jump .jform .jtips{font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-dim);line-height:1.45}
+  /* 列表高度由内容决定（flex:0 1 auto），条数少时面板不会拉满屏幕、
+     条数多时才会收缩并内部滚动；min-height 保证「已添加的跳转点」始终看得见。 */
+  .pl-jump .jlist{flex:1 1 auto;min-height:88px;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    padding:10px 12px calc(var(--sab,env(safe-area-inset-bottom)) + 14px)}
+  /* 键盘弹出时可视区变矮：隐藏两行说明文字、列表让位，保证输入框与按钮完整可见 */
+  .pl-jump.kbd .jform .jfromnote,.pl-jump.kbd .jform .jskipnote{display:none}
+  .pl-jump.kbd .jlist{min-height:44px}
+  .pl-jump .jitem{display:flex;align-items:center;gap:8px;padding:9px 10px;margin-bottom:8px;
+    border-radius:10px;border:1px solid var(--line);background:var(--panel2)}
+  .pl-jump .jitem .jtext{flex:1;min-width:0;font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--text);
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pl-jump .jitem .jtext small{color:var(--sub);font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));margin-left:6px}
+  .pl-jump .jitem .jgo{flex:0 0 auto;height:28px;padding:0 10px;border-radius:8px;border:none;
+    background:linear-gradient(135deg,var(--brand),var(--brand2));color:var(--on-brand);font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600}
+  .pl-jump .jitem .jdel{flex:0 0 auto;width:28px;height:28px;border-radius:8px;
+    border:1px solid var(--line);background:transparent;color:var(--sub);font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));line-height:1.25}
+  .pl-jump .jitem .jsw{flex:0 0 auto;width:34px;height:20px;border-radius:10px;border:none;padding:0;
+    position:relative;background:var(--fill-18);transition:background .15s}
+  .pl-jump .jitem .jsw::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;
+    border-radius:50%;background:#fff;transition:left .15s}
+  .pl-jump .jitem .jsw.on{background:linear-gradient(135deg,var(--brand),var(--brand2))}
+  .pl-jump .jitem .jsw.on::after{left:16px}
+  .pl-jump .jitem.jcastnow{background:rgba(60,200,120,.12);border-color:rgba(60,200,120,.35)}
+  .pl-jump .jitem.jcastnow .jtext{color:var(--ok-strong)}
+  .pl-jump .jempty{padding:22px 10px;text-align:center;color:var(--sub);font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));line-height:1.8}
+  /* 横屏 / 矮视口（手机横屏常见 360~420px 高）：面板不能铺满整个屏幕（太大），
+     所以宽度收窄到 440px 内、高度贴住可视区；表单必须保持**单列**——
+     曾经把它改成 grid 两列，结果「起点 时:分:秒」这一行被塞进半宽格子（约 200px），
+     标签+三个输入框+冒号+按钮共 7 个元素挤在一起，输入框被压成细条，看着像整体被拉伸。
+     省高度的正确做法是：隐藏两行说明 + 收紧内边距与控件高 + 让列表吃掉剩余高度内部滚动。 */
+  @media (orientation:landscape),(max-height:560px){
+    .pl-jump .jbox{width:92%;max-width:440px;max-height:calc(var(--vvh,100vh) - 12px);
+      border-radius:12px;min-height:0}
+    .pl-jump .jhead{padding:6px 10px}
+    .pl-jump .jhead .jt{font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1))}
+    .pl-jump .jform{gap:4px;padding:6px 10px}
+    .pl-jump .jform input,.pl-jump .jform button,.pl-jump .jform .jsk{height:28px}
+    .pl-jump .jform .jfromnote,.pl-jump .jform .jskipnote{display:none}
+    .pl-jump .jlist{flex:1 1 auto;min-height:0;
+      padding:6px 10px calc(var(--sab,env(safe-area-inset-bottom)) + 6px)}
+    .pl-jump .jitem{padding:6px 9px;margin-bottom:5px}
+  }
+  /* 横屏整体缩放 0.8（b60）：440px 宽的面板在横屏里显得太宽，
+     整块（标题/表单/列表/字号）等比缩到 0.8 倍，视觉宽度 ≈352px；
+     键盘态用 origin 50% 0 让面板顶贴可视区，不留顶部空档。
+     注意：用 transform 而非改 width，内部布局不必重排，命中区域由浏览器自动映射。 */
+  @media (orientation:landscape){
+    /* b278：改为设置缩放变量，让进出动画能在这个基准上叠加，
+       同时保留 b60 的横屏适配意图（面板等比缩到 0.8、键盘态顶贴）。 */
+    .pl-jump{--jb-scale:.8;--jb-from:.752}
+    .pl-jump .jbox{transform-origin:50% 50%}
+    .pl-jump.kbd .jbox{transform-origin:50% 0}
+  }
+  .elog-badge{margin-left:auto;font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));opacity:.75}
+  .elog-bar{display:flex;gap:8px;padding:2px 0 10px}
+  .elog-bar button{flex:1;height:32px;border-radius:9px;font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1))}
+  .elog-wrap{display:flex;flex-direction:column;gap:8px}
+  .elog-item{border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:var(--panel2)}
+  .elog-hd{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+  .elog-type{font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:700;color:var(--danger-mid);background:var(--danger-bg);padding:1px 6px;border-radius:6px}
+  .elog-time{font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub)}
+  .elog-msg{font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));color:var(--text);word-break:break-all;line-height:1.55;white-space:pre-wrap}
+  .elog-extra{margin-top:4px;font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub);word-break:break-all;white-space:pre-wrap}
+  .elog-ops{display:flex;gap:8px;margin-top:7px}
+  .elog-ops button{height:26px;padding:0 10px;border-radius:8px;font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1))}
+  /* b84：日志页筛选 / 搜索 / 采集开关 / 级别染色 */
+  .elog-cats{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;-webkit-overflow-scrolling:touch}
+  .elog-cats::-webkit-scrollbar{display:none}
+  .elog-cat{flex:0 0 auto;height:28px;padding:0 11px;border-radius:14px;border:1px solid var(--line);
+    background:transparent;color:var(--sub);font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  .elog-cat.on{border-color:var(--danger-mid);color:var(--danger-mid);background:var(--danger-bg);font-weight:700}
+  .elog-tools{display:flex;gap:8px;align-items:center;padding-bottom:8px}
+  .elog-kw{flex:1;height:32px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);
+    color:var(--text);padding:0 10px;font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));min-width:0}
+  .elog-onlyerr{flex:0 0 auto;height:32px;padding:0 10px;border-radius:9px;border:1px solid var(--line);
+    background:transparent;color:var(--sub);font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  .elog-onlyerr.on{border-color:var(--danger-mid);color:var(--danger-mid);background:var(--danger-bg2);font-weight:700}
+  .elog-swbar{display:flex;justify-content:flex-end;padding:2px 2px 6px}
+  .elog-cnt{font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub)}
+  .elog-sw{display:flex;flex-direction:column;gap:2px;margin-bottom:10px;padding:8px 10px;
+    border:1px dashed var(--line);border-radius:10px;background:var(--panel2)}
+  .elog-swrow{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  .elog-swrow input{width:16px;height:16px;flex:0 0 auto;accent-color:var(--danger-mid)}
+  .elog-swname{color:var(--text);font-weight:600;flex:0 0 auto}
+  .elog-swdesc{color:var(--sub);font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap}
+  .elog-lv{font-size:calc(10px * var(--fs-scale,1) * var(--fs-user,1));font-weight:800;letter-spacing:.4px;
+    padding:1px 6px;border-radius:6px;background:rgba(255,90,90,.16);color:var(--danger-mid)}
+  .elog-item.lv-crash{border-left:3px solid var(--danger-strong);background:rgba(255,60,60,.10)}
+  .elog-item.lv-crash .elog-lv{background:var(--danger-strong);color:var(--on-brand)}
+  .elog-item.lv-error{border-left:3px solid var(--danger-mid)}
+  .elog-item.lv-warn{border-left:3px solid var(--warn-soft)}
+  .elog-item.lv-warn .elog-lv{background:rgba(240,180,41,.18);color:var(--warn-soft)}
+  .elog-item.lv-info{border-left:3px solid var(--line);opacity:.8}
+  .elog-item.lv-info .elog-lv{background:rgba(150,150,150,.16);color:var(--sub)}
+  .ghost.danger{color:var(--danger-mid);border-color:rgba(255,90,90,.4)}
+  /* b66：这里原先把 display 直接写成 none / block，ID 选择器优先级高于 .pl-jump.show，
+     于是 .pl-jump 的 align-items:center + justify-content:center 被 display:block 覆盖，
+     从「我的 → 设置 → 跳转管理」打开时面板贴在左上角而不是屏幕正中。
+     现在只保留层级覆盖，display 与居中一律沿用 .pl-jump / .pl-jump.show。 */
+  #plJumpAdmin{z-index:999}
+  .pl-jump .jdrama{margin-bottom:10px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .pl-jump .jdrama .jdh{display:flex;align-items:center;gap:8px;padding:9px 10px;background:var(--panel2)}
+  .pl-jump .jdrama .jdt{flex:1;min-width:0;font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--text);
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pl-jump .jdrama .jdt small{color:var(--sub);font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));margin-left:6px}
+  .pl-jump .jdrama .jexp{flex:0 0 auto;height:26px;padding:0 9px;border-radius:8px;
+    border:1px solid var(--line);background:transparent;color:var(--sub);font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1))}
+  .pl-jump .jdrama .jclr{flex:0 0 auto;height:26px;padding:0 9px;border-radius:8px;border:none;
+    background:rgba(255,90,90,.16);color:var(--danger-mid);font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600}
+  .pl-jump .jdrama .jsub{display:none;padding:2px 10px 8px}
+  .pl-jump .jdrama.open .jsub{display:block}
+  .pl-jump .jdrama .jsub .jitem{margin:6px 0 0;padding:7px 8px}
+  /* b67：跳转管理二级分组（源名）+ 源级清空 */
+  .pl-jump .jdrama .jsub .jsrc{display:flex;align-items:center;gap:7px;margin:8px 0 2px;
+    padding:0 2px;font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub)}
+  .pl-jump .jdrama .jsub .jsrc b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;
+    white-space:nowrap;font-weight:600;color:var(--text);opacity:.86}
+  .pl-jump .jdrama .jsub .jsrc small{flex:0 0 auto;color:var(--sub)}
+  .pl-jump .jdrama .jsub .jsrc .jclr2{flex:0 0 auto;height:22px;padding:0 8px;border-radius:7px;
+    border:none;background:transparent;color:var(--brand);font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1))}
+  .pl-jump .jdrama .jsub .jsrc .jclr2:active{opacity:.6}
+  .pl-seek{display:flex;align-items:center}
+  .pl-track{position:relative;flex:1;height:24px;display:flex;align-items:center}
+  .pl-rail{position:absolute;left:0;right:0;height:3px;border-radius:2px;background:var(--fill-28)}
+  .pl-fill{position:absolute;left:0;width:0;height:3px;border-radius:2px;background:#fff}
+  .pl-dot{position:absolute;left:0;width:13px;height:13px;border-radius:50%;background:#fff;
+    transform:translateX(-50%);box-shadow:0 0 5px rgba(0,0,0,.6)}
+  .pl-track input[type=range]{position:absolute;left:0;right:0;width:100%;height:24px;margin:0;opacity:0}
+  /* ===== 播放器右下角常显：当前时间 + 手机电量（可拖动，位置持久化） ===== */
+  .pl-clock{position:absolute;right:10px;bottom:calc(var(--sab,env(safe-area-inset-bottom)) + 96px);z-index:7;
+    display:flex;align-items:center;gap:6px;padding:4px 9px;border-radius:20px;
+    background:rgba(0,0,0,.42);color:var(--txt-mid);font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));font-variant-numeric:tabular-nums;
+    text-shadow:0 1px 2px rgba(0,0,0,.7);touch-action:none;transition:opacity .25s}
+  .pl-clock.drag{background:var(--overlay-66)}
+  .pl-clock .pl-bat{font-style:normal}
+  .pl-clock .pl-bat::before{content:'🔋';margin-right:2px}
+  /* b122：锁定态只轻微弱化悬浮框（原 .3 暗到几乎看不清）。
+     该悬浮框的存在意义是「常显」——不碰屏幕也能看时间/电量，
+     压到 .3 会让锁定后基本读不出内容；同时 .player.hideui 下它是全亮的，
+     两个状态本不该有这么大反差。保留 .75 仅为让锁定态有个视觉区分。 */
+  .player.locked .pl-clock{opacity:.75}
+  /* 系统 PiP 小窗内只保留视频画面：时间/电量等常显悬浮层与锁按钮一并隐藏 */
+  .player.pip .pl-clock,.player.pip .pl-lock{display:none}
+  /* ===== UI 隐藏时的底部细进度线 ===== */
+  .pl-mini{position:absolute;left:0;right:0;bottom:0;height:2px;z-index:5;
+    background:var(--fill-22);opacity:0;transition:opacity .25s;pointer-events:none}
+  .pl-mini i{display:block;height:100%;width:0;background:#fff}
+  /* ===== 直播模式（.player.is-live）=====
+     直播与影视共用一个播放器，但功能集不同，靠这个类做裁剪，
+     不去改每个控件的显隐逻辑（否则两套状态机互相打架）：
+       · 倍速：直播是实时流，改 playbackRate 只会让画面追帧/堆积延迟，
+         对「看直播」这件事没有意义，整块隐藏（含长按 2 倍速手势）
+       · 进度条与时间：直播没有总时长，拖动只会跳到已缓冲位置，
+         用户会以为「拖回去能看之前的内容」，实际是缓冲不是回看
+       · 菜单：保留（投屏/小窗/画面尺寸仍然有用），由 JS 控制条目 */
+  .player.is-live .pl-speed{display:none}
+  .player.is-live #plMini{display:none}
+  .player.is-live .pl-mini{display:none}
+  .player.is-live .pl-time{display:none}
+  .player.is-live .pl-bar{gap:0}
+  .player.is-live #plCur,.player.is-live #plDur,.player.is-live .pl-tcap{display:none}
+  /* 直播不显示进度条：没有总时长，条本身没有信息量。
+     注意这个播放器没有独立的进度条元素，进度就是 #plCur/#plDur 两个时间文本，
+     上面已隐藏；此处保留一个钩子类，将来加真进度条时直接生效。 */
+  .player.hideui .pl-top,.player.hideui .pl-bottom{opacity:0;pointer-events:none}
+  .player.hideui .pl-center{opacity:0;pointer-events:none}
+  .player.hideui .pl-mini{opacity:1}
+  /* ===== 防误触锁（屏幕中间靠左） =====
+     位置按分辨率与挖孔自适应，取三者最大值：
+       · 25px            —— 保底左边距（窄屏/无挖孔机型）
+       · 安全区 + 14px   —— 有刘海/挖孔的机型按环境安全区避让
+       · 屏宽 4%         —— 按视口宽度按比例外推，分辨率越高让得越多
+     写死固定值时，横屏会把竖屏顶部的前置摄像头旋转到屏幕左边缘中部，
+     正好与 top:50% 的锁图标重合而被遮挡；改成随视口宽度变化即可自动避开。 */
+  .pl-lock{position:absolute;
+    left:25px;                       /* 兜底：内核不支持 max() 时用固定边距 */
+    left:max(25px, calc(env(safe-area-inset-left, 0px) + 14px), 4vw);  /* 自适应 */
+    top:50%;transform:translateY(-50%);z-index:7;
+    width:40px;height:40px;border:none;padding:0;background:transparent;
+    color:var(--fill-92);font-size:calc(20px * var(--fs-scale,1) * var(--fs-user,1));line-height:1;
+    text-shadow:0 1px 4px rgba(0,0,0,.75);transition:opacity .25s,transform .15s}
+  .pl-lock:active{transform:translateY(-50%) scale(.9)}
+  .player.hideui .pl-lock{opacity:0;pointer-events:none}
+  .player.locked .pl-top,.player.locked .pl-bottom,
+  .player.locked .pl-center,.player.locked .pl-mini,
+  .player.locked .pl-speed{opacity:0 !important;pointer-events:none !important}
+  /* ===== 控制条内倍速选择（全屏按钮左侧） ===== */
+  .pl-right .pl-speed{position:relative;display:flex;align-items:center}
+  .pl-right .pl-speed-btn{width:auto;height:30px;padding:0 4px;border:none;background:transparent;
+    color:var(--on-brand);font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+  .pl-speed-btn:active{opacity:.72}
+  .pl-speed-menu{position:absolute;bottom:38px;right:0;display:none;flex-direction:column;gap:4px;
+    padding:6px;border-radius:12px;background:var(--panel-a-94);
+    border:1px solid var(--fill-14);box-shadow:0 6px 18px rgba(0,0,0,.5)}
+  /* b279：倍速菜单从下往上滑出（它挂在进度条右上方，向上弹出更符合直觉）。 */
+  .pl-speed-menu.show{display:flex;animation:rmBottomMenuIn .16s cubic-bezier(.4,0,.2,1) both}
+  @keyframes rmBottomMenuIn{
+    from{opacity:0;transform:translateY(8px)}
+    to{opacity:1;transform:translateY(0)}
+  }
+  .pl-speed-menu button{width:66px;height:30px;border-radius:8px;border:none;
+    background:transparent;color:var(--c-D7DCE6);font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600}
+  .pl-speed-menu button.active{background:linear-gradient(135deg,var(--brand),var(--brand2));color:var(--on-brand)}
+  .pl-speed-menu button:active{opacity:.75}
+  .pl-hint{position:absolute;left:0;right:0;bottom:calc(var(--sab,env(safe-area-inset-bottom)) + 92px);z-index:2;
+    text-align:center;color:var(--txt-mid);font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));padding:0 24px;line-height:1.6;pointer-events:none}
+  /* ===== 手势反馈提示（滑动调进度 / 长按倍速） ===== */
+  .pl-gesture{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;
+    padding:9px 18px;border-radius:12px;background:var(--overlay-62);color:var(--on-brand);
+    font-size:calc(15px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;letter-spacing:.5px;white-space:nowrap;
+    display:none;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.6);
+    backdrop-filter:blur(3px)}
+  .pl-gesture.show{display:block}
+  .pl-drawer{position:absolute;inset:0;z-index:8;display:none}
+  .pl-drawer.show{display:block}
+  .pl-drawer .mask{position:absolute;inset:0;background:var(--overlay-55)}
+  .pl-drawer .panel{position:absolute;top:0;right:0;bottom:0;width:78%;max-width:340px;
+    background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;
+    box-shadow:-8px 0 24px rgba(0,0,0,.5)}
+  .pl-drawer .dhead{padding:calc(var(--sat,env(safe-area-inset-top)) + 14px) 14px 10px;border-bottom:1px solid var(--line);
+    display:flex;align-items:center;gap:8px}
+  .pl-drawer .dhead .dt{flex:1;font-size:calc(13.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;overflow:hidden;text-overflow:ellipsis;
+    white-space:nowrap}
+  .pl-drawer .dhead .dx{width:28px;height:28px;border-radius:50%;border:none;flex:0 0 auto;
+    background:var(--panel2);color:var(--sub);font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));
+    display:inline-flex;align-items:center;justify-content:center}
+  .pl-drawer .dlines{display:flex;gap:8px;overflow-x:auto;padding:10px 14px;border-bottom:1px solid var(--line)}
+  .pl-drawer .dlines button{flex:0 0 auto;height:30px;padding:0 12px;border-radius:9px;
+    border:1px solid var(--line);background:var(--panel2);color:var(--sub);font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));
+    font-weight:600;white-space:nowrap}
+  .pl-drawer .dlines button.active{background:linear-gradient(135deg,var(--brand),var(--brand2));
+    color:var(--on-brand);border-color:transparent}
+  /* 列宽下限 56px：抽屉宽度是 78%/最大 340px，在 363px 视口下内容区约 255px，
+     76px 只能排 3 列；改成 56px 后同样宽度能排 4 列（4*56+3*8=248 ≤ 255）。
+     仍是 auto-fill：宽屏/平板会自动排更多列，不会硬撑成巨宽的格子。 */
+  /* 列宽下限 64px → 竖屏 3 列、横屏 4 列（实测这台设备）：
+     竖屏视口 363px，抽屉 min(78%,340)=283，内容 255 → 3 列（格宽 81px）；
+     横屏视口 800px，抽屉封顶 340，内容 312 → 4 列（格宽 73.5px）。
+     下限取 56px 会变成竖屏 4 列 / 横屏 5 列（太挤），76px 以上则横屏掉回 3 列。
+     仍是 auto-fill，所以是真正自适应，不是写死列数。 */
+  .pl-drawer .dgrid{flex:1;overflow-y:auto;padding:12px 14px calc(var(--sab,env(safe-area-inset-bottom)) + 16px);
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;align-content:start}

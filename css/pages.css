@@ -1,0 +1,1726 @@
+/* ===== pages.css =====
+   页面：源管理、源编辑、规则文档、下载中心、本地详情、外观
+   阶段2.2：从 index.html 的 <style> 原样搬出，未改一个字符。
+   注意：文件加载顺序即层叠顺序，不要调整 <link> 的先后。 */
+  /* ---- 源管理：统计条 / 搜索 / 筛选 chips ---- */
+  .sm-stats{display:flex;gap:8px;margin-bottom:12px}
+  /* 更新菜单项图标：只负责居中，尺寸交给 base.css 的
+     .ditem .ic .ico（13.5px）统一管理。
+     原来这里写死 width:1em —— 1em 等于父级字号（11px），
+     会比其他抽屉图标的 13.5px 明显小一圈，看起来像没对齐（b231）。 */
+  .ditem .ic.updic{display:inline-flex;align-items:center;justify-content:center}
+  .ditem .ic.updic svg{color:var(--txt-mid)}
+
+  /* ===== 更新弹窗 ===== */
+  .upd-ver{font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-strong);margin-bottom:10px}
+  .upd-ver b{color:var(--link)}
+  .upd-notes{font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-dim);line-height:1.75;
+    max-height:40vh;overflow-y:auto;word-break:break-word;
+    background:var(--fill-04);border-radius:10px;padding:10px 12px}
+  /* b216：更新日志现在是 Markdown 渲染结果，补齐块级元素的基础样式。
+     不引完整 markdown 样式表，只覆盖 release 正文里真正会出现的几种。 */
+  .upd-notes .md-p{margin:2px 0}
+  .upd-notes h1,.upd-notes h2,.upd-notes h3,
+  .upd-notes h4,.upd-notes h5,.upd-notes h6{
+    margin:10px 0 5px;color:var(--txt-strong);line-height:1.4;
+    font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));
+    padding-left:8px;border-left:3px solid var(--brand)}
+  .upd-notes h1:first-child,.upd-notes h2:first-child,.upd-notes h3:first-child{margin-top:0}
+  .upd-notes ul,.upd-notes ol{margin:5px 0;padding-left:20px}
+  .upd-notes li{margin:2px 0}
+  .upd-notes code{background:var(--fill-08);border-radius:4px;padding:1px 5px;
+    font-family:Menlo,Consolas,monospace;
+    font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1))}
+  .upd-notes pre{background:var(--fill-08);border-radius:8px;padding:9px 11px;
+    margin:7px 0;overflow-x:auto;white-space:pre-wrap;word-break:break-all}
+  .upd-notes pre code{background:none;padding:0}
+  .upd-notes hr{border:none;border-top:1px solid var(--line);margin:10px 0}
+  .upd-notes a{color:var(--link);text-decoration:none;word-break:break-all}
+  .upd-notes b{color:var(--txt-strong)}
+
+  /* 下载方式选择（单选卡片） */
+  .upd-pick{margin-top:11px}
+  .upd-pick-t{font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));
+    color:var(--c-6b7684);margin-bottom:6px}
+  .upd-opt{display:block;width:100%;box-sizing:border-box;text-align:left;
+    padding:9px 11px;border-radius:9px;margin-bottom:6px;cursor:pointer;
+    background:var(--fill-04);border:1px solid var(--line);color:var(--text);
+    font-family:inherit}
+  .upd-opt:last-child{margin-bottom:0}
+  .upd-opt.on{background:var(--brand-12);border-color:var(--brand)}
+  .upd-opt[disabled]{opacity:.45;cursor:default}
+  .upd-opt-t{display:block;font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));
+    font-weight:600;color:var(--txt-strong)}
+  .upd-opt.on .upd-opt-t{color:var(--brand)}
+  .upd-opt-d{display:block;margin-top:2px;
+    font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-dim)}
+
+  /* 下载进度条 */
+  .upd-prog{margin-top:11px}
+  .upd-prog-bar{height:6px;border-radius:4px;background:var(--fill-08);overflow:hidden}
+  .upd-prog-bar i{display:block;height:100%;width:0;border-radius:4px;
+    background:linear-gradient(90deg,var(--brand),var(--brand2));
+    transition:width .25s ease}
+  .upd-prog-txt{margin-top:6px;
+    font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-dim)}
+  .upd-prog-txt.err{color:var(--danger-soft)}
+
+  /* ===== 直链页（live）=====
+     复用源管理的 .sm-head/.sm-card 体系，只补自己的几个类，避免另起一套视觉。 */
+  .live-nmwrap{flex:1;min-width:0}
+  .live-url{font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--c-6b7684);margin-top:3px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
+  /* b123：播放热区已扩到整张卡片，光标提示同步下移，否则只有标题显示手型，
+     用户仍会以为地址行点不动。过期卡片不带 data-liveplay，不给手型。 */
+  .live-card[data-liveplay]{cursor:pointer}
+  .live-card[data-liveplay]:active{opacity:.86}
+  .live-card.off{cursor:default}
+  .live-delbtn{font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));line-height:1.25}
+
+  /* ===== 直播订阅（m3u 播放列表）=====
+     与直链页共用 .sm-card 卡片体系，这里只补订阅/频道列表需要的部分，
+     避免再开一套视觉。 */
+  /* 顶部分段切换：订阅源 / 手动地址 */
+  .lv-seg{display:flex;gap:6px;padding:4px;border-radius:12px;
+    background:var(--fill-05);border:1px solid var(--fill-08);margin:0 12px 10px}
+  .lv-seg button{flex:1;height:36px;border:0;border-radius:9px;cursor:pointer;
+    font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));
+    background:transparent;color:var(--txt-dim);transition:background .15s,color .15s}
+  .lv-seg button.on{background:var(--panel2);color:var(--txt-strong);font-weight:600;
+    box-shadow:0 1px 3px rgba(0,0,0,.18)}
+  .lv-seg button:active{opacity:.8}
+
+  /* 订阅卡片：点整张卡进频道列表，右侧是刷新/删除 */
+  .lv-sub{cursor:pointer}
+  .lv-sub:active{opacity:.86}
+  .lv-subname{font-size:calc(14px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;
+    color:var(--txt-strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lv-submeta{font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));
+    color:var(--txt-dim);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* 频道列表顶部的返回行 */
+  .lv-backrow{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+  .lv-back{display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 12px;
+    border-radius:10px;cursor:pointer;border:1px solid var(--fill-1);
+    background:var(--fill-05);color:var(--txt);
+    font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  .lv-back:active{opacity:.8}
+  .lv-backtitle{flex:1;min-width:0;font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));
+    color:var(--txt-dim);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* 分组折叠头 */
+  .lv-grphead{display:flex;align-items:center;gap:7px;padding:11px 4px 9px;cursor:pointer;
+    font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-dim)}
+  .lv-grphead:active{opacity:.7}
+  .lv-grphead .arw{font-size:calc(10px * var(--fs-scale,1) * var(--fs-user,1));
+    transition:transform .18s;display:inline-block}
+  .lv-grphead.close .arw{transform:rotate(-90deg)}
+  .lv-grphead .gname{flex:1;min-width:0;color:var(--txt-strong);font-weight:600;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lv-grphead .gcnt{flex:0 0 auto;font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));
+    color:var(--txt-dim);background:var(--fill-06);border-radius:7px;padding:1px 7px}
+  .lv-grphead.notice .gname{color:var(--warn-soft)}
+
+  /* 频道行：台标 + 名字，点整行播放 */
+  .lv-ch{display:flex;align-items:center;gap:10px;padding:9px 12px;cursor:pointer;
+    border-radius:11px}
+  .lv-ch:active{background:var(--fill-06)}
+  .lv-ch.on{background:var(--brand-12);box-shadow:inset 2px 0 0 var(--brand)}
+  .lv-logo{flex:0 0 34px;width:34px;height:34px;border-radius:8px;object-fit:contain;
+    background:var(--fill-06);padding:2px}
+  .lv-logo.ph{display:flex;align-items:center;justify-content:center;
+    font-size:calc(15px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-dim)}
+  .lv-chname{flex:1;min-width:0;font-size:calc(13.5px * var(--fs-scale,1) * var(--fs-user,1));
+    color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lv-chplay{flex:0 0 auto;font-size:calc(15px * var(--fs-scale,1) * var(--fs-user,1));
+    color:var(--brand);opacity:.75}
+  .lv-more{display:block;width:100%;height:40px;margin:10px 0 4px;border-radius:11px;
+    border:1px solid var(--fill-1);background:var(--fill-05);cursor:pointer;color:var(--txt-dim);
+    font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  .lv-more:active{opacity:.8}
+
+  /* 频道搜索框：与源管理的 .sm-searchwrap 同构，保持一致的手感 */
+  /* 搜索框 + 筛选按钮同一行：搜索框吃掉剩余宽度，按钮固定宽度不换行。
+     注意 margin 用 0：这些元素都在 #pageLive .src-head 里，
+     而 .src-head 本身已有 12px 左右 padding（含安全区），
+     再叠一层 margin:0 12px 就变成 24px 的双倍留白 —— 实测两侧空得很明显。 */
+  .lv-searchrow{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+  .lv-searchrow .lv-search{flex:1;min-width:0;margin:0}
+  .lv-searchrow .lv-filter{flex:0 0 auto;height:42px;border-radius:12px;
+    line-height:40px;padding:0 14px}
+  .lv-search{display:flex;align-items:center;gap:8px;margin:0 0 10px;height:42px;
+    padding:0 12px;border-radius:12px;background:var(--fill-06);border:1px solid var(--fill-1)}
+  .lv-search input{flex:1;min-width:0;border:0;background:transparent;outline:none;
+    color:var(--txt-strong);font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));
+    font-family:inherit}
+  .lv-search input::placeholder{color:var(--txt-dim)}
+  .lv-search .sic{flex:0 0 auto;font-size:calc(14px * var(--fs-scale,1) * var(--fs-user,1));
+    opacity:.7}
+  .lv-search .sclr{flex:0 0 auto;cursor:pointer;padding:2px 4px;border-radius:6px;
+    color:var(--txt-dim);font-size:calc(15px * var(--fs-scale,1) * var(--fs-user,1))}
+  .lv-search .sclr:active{background:var(--fill-1)}
+  /* 搜索结果的空态 */
+  .lv-noresult{text-align:center;padding:30px 12px;color:var(--txt-dim);
+    font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1))}
+
+  /* ===== 直播源校验 =====
+     分组头右侧的「校验」按钮、结果指示灯、顶部进度条。
+     指示灯用圆点而非文字，避免把频道行撑高、破坏一屏能看多少条。 */
+  .lv-grphead .gchk{flex:0 0 auto;height:26px;padding:0 9px;border-radius:8px;cursor:pointer;
+    border:1px solid var(--fill-12);background:var(--fill-05);color:var(--txt-dim);
+    font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));line-height:24px}
+  .lv-grphead .gchk:active{opacity:.75}
+  .lv-grphead .gchk.busy{color:var(--warn-soft);border-color:rgba(255,179,71,.45)}
+  /* 校验结果灯：绿=可用 红=失效 灰=未校验 */
+  .lv-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;
+    vertical-align:middle;background:var(--fill-12)}
+  .lv-dot.ok{background:var(--ok)}
+  .lv-dot.bad{background:var(--danger-soft)}
+  .lv-ch.bad .lv-chname{color:var(--txt-dim);text-decoration:line-through}
+  .lv-ch.bad .lv-chplay{opacity:.25}
+  /* 校验进度条：吸在频道区顶部 */
+  .lv-chkbar{display:flex;align-items:center;gap:8px;margin:0 12px 8px;padding:8px 12px;
+    border-radius:10px;background:var(--fill-06);border:1px solid var(--fill-12);
+    font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-dim)}
+  .lv-chkbar .bar{flex:1;height:4px;border-radius:2px;background:var(--fill-12);overflow:hidden}
+  .lv-chkbar .bar i{display:block;height:100%;background:var(--brand);
+    transition:width .2s;width:0}
+  .lv-chkbar .txt{flex:0 0 auto;white-space:nowrap}
+  .lv-chkbar .stop{flex:0 0 auto;cursor:pointer;color:var(--danger-soft);padding:0 2px}
+  /* 合并页的分段标题（直播 / 直链）：
+     左侧标题 + 条数，右侧一条淡线填满剩余宽度，起到分隔作用。 */
+  .lv-segtitle{display:flex;align-items:center;gap:8px;margin:14px 12px 8px}
+  .lv-segtitle:first-child{margin-top:2px}
+  .lv-segtname{flex:0 0 auto;font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));
+    color:var(--txt-strong);font-weight:600}
+  .lv-segtnum{flex:0 0 auto;font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));
+    color:var(--txt-dim);background:var(--fill-08);border-radius:7px;padding:0 6px;line-height:16px}
+  .lv-segtline{flex:1;height:1px;background:var(--fill-08)}
+  /* 频道页的返回图标（替代原来占一整行的「‹ 返回订阅」） */
+  .lv-backicon{flex:0 0 auto;margin-right:2px}
+  .lv-backicon svg{width:15px;height:15px;display:block}
+  /* 失效筛选开关 */
+  .lv-filter{flex:0 0 auto;cursor:pointer;height:26px;padding:0 9px;border-radius:8px;
+    border:1px solid var(--fill-12);background:var(--fill-05);color:var(--txt-dim);
+    font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));line-height:24px}
+  .lv-filter.on{color:var(--brand);border-color:var(--brand);background:var(--brand-12)}
+  .tag.warn{background:rgba(255,179,71,.16);color:var(--warn-soft);border-color:rgba(255,179,71,.4)}
+  .sm-st{flex:1;text-align:center;padding:9px 4px;border-radius:11px;
+    background:var(--fill-05);border:1px solid var(--fill-08)}
+  .sm-st b{display:block;font-size:calc(17px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-strong);line-height:1.25}
+  .sm-st b.ok{color:var(--link)}
+  .sm-st b.off{color:var(--danger-soft)}
+  .sm-st b.act{color:var(--ok-strong)}
+  .sm-st span{font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-dim)}
+  .sm-searchwrap{display:flex;align-items:center;gap:8px;padding:0 12px;margin-bottom:10px;
+    height:42px;border-radius:12px;background:var(--fill-06);border:1px solid var(--fill-1)}
+  .sm-searchwrap .sm-ic{font-size:calc(14px * var(--fs-scale,1) * var(--fs-user,1));opacity:.7;flex:0 0 auto}
+  .sm-searchwrap input{flex:1;min-width:0;background:transparent;border:none;outline:none;
+    color:var(--txt-strong);font-family:inherit;font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1))}
+  .sm-searchwrap input::placeholder{color:var(--txt-dim)}
+  .sm-searchwrap .sm-clr{flex:0 0 auto;width:24px;height:24px;border-radius:50%;border:none;
+    background:var(--fill-12);color:var(--txt-mid);font-family:inherit;font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));line-height:1.25}
+  .sm-grp{font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--c-6b7684);letter-spacing:.5px;margin:14px 0 8px}
+  /* 筛选行：chips 可横向滚动，右侧「导出」按钮固定可见（不被滚走） */
+  .sm-chiprow{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+  .sm-chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;flex:1;min-width:0}
+  .sm-expbtn{flex:0 0 auto;height:32px;padding:0 14px;border-radius:16px;
+    border:1px solid rgba(90,200,250,.38);background:rgba(90,200,250,.14);
+    color:var(--link-soft);font-family:inherit;font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));white-space:nowrap}
+  .sm-expbtn.on{background:var(--link);border-color:var(--link);color:var(--panel);font-weight:600}
+  .sm-expbtn.pri{background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent;color:var(--accent-solid-text);font-weight:600}
+  .sm-chip{flex:0 0 auto;height:32px;padding:0 14px;border-radius:16px;
+    border:1px solid var(--fill-12);background:var(--fill-05);
+    color:var(--txt-dim);font-family:inherit;font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1))}
+  .sm-chip.on{background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent;color:var(--accent-solid-text);font-weight:600}
+  /* ---- 源管理：卡片 ---- */
+  .sm-card{padding:11px 12px;border-radius:13px;margin-bottom:9px;
+    background:var(--fill-05);border:1px solid var(--fill-08)}
+  .sm-card.on{border-color:var(--txt-mid);background:rgba(199,209,224,.09)}
+  /* 停用卡片用「降低文字/背景对比度」表达不可用，而不是给整个卡片设 opacity。
+     原因（b239，这是个很难查的坑）：
+       父级 opacity < 1 会让浏览器把整棵子树先栅格化成一个位图再合成。
+       全屏重绘时，Lucide 这类 1.17px 的细描边在位图降采样中会被
+       相邻透明像素平均掉 —— 图标整条线消失，但元素和点击区域都还在
+       （用户看到的「只是一部分图标看不见」）。
+       填充型图标(实心面)不会被平均掉，所以只有 Lucide 出问题。
+     改用降低 background 与 --txt 的方式表达「停用」，图标保持矢量渲染。 */
+  .sm-card.off{background:var(--fill-04);border-color:var(--fill-06)}
+  .sm-card.off .sm-nm{color:var(--txt-dim);font-weight:500}
+  .sm-card.off .sm-ib{background:var(--fill-08);border-color:var(--fill-12);color:var(--txt-mid)}
+  .sm-card.off .sm-sw i{opacity:.72}
+  .sm-top{display:flex;align-items:center;gap:8px}
+  .sm-nm{flex:1;min-width:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+    font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-strong);font-weight:600}
+  .sm-nm .tag{font-size:calc(10px * var(--fs-scale,1) * var(--fs-user,1));padding:1px 6px;border-radius:6px;font-weight:400;
+    background:rgba(90,200,250,.16);color:var(--link)}
+  .sm-nm .tag.off{background:var(--danger-bg3);color:var(--danger-soft)}
+  .sm-nm .sm-cur{font-size:calc(10px * var(--fs-scale,1) * var(--fs-user,1));padding:1px 6px;border-radius:6px;
+    background:var(--ok-bg);color:var(--ok-strong);font-weight:400}
+  /* 「激活」独立于「当前」：当前=单源主源（列表/详情/播放用它），
+     激活=可多选，多源搜索并发搜这些源。两者图标与颜色刻意拉开，避免混淆。 */
+  .sm-act{flex:0 0 auto;width:30px;height:30px;padding:0;border-radius:9px;cursor:pointer;
+    background:var(--fill-10);border:1px solid var(--fill-20);color:var(--txt-dim);
+    display:inline-flex;align-items:center;justify-content:center;font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));
+    line-height:1;transition:background .15s,color .15s}
+  .sm-act.on{background:rgba(90,200,250,.20);border-color:var(--link);color:var(--link)}
+  .sm-act:active{transform:scale(.94)}
+  .sm-act svg{display:block;width:1em;height:1em}
+  .sm-nm .sm-actn{font-size:calc(10px * var(--fs-scale,1) * var(--fs-user,1));padding:1px 6px;border-radius:6px;
+    background:rgba(90,200,250,.16);color:var(--link);font-weight:400}
+  .sm-card.act{border-color:rgba(90,200,250,.55)}
+  .sm-url{font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-dim);margin-top:5px;
+    word-break:break-all;line-height:1.5}
+  /* 卡片左侧多选框 */
+  .sm-ck{flex:0 0 auto;position:relative;width:22px;height:22px;display:inline-block}
+  .sm-ck input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;z-index:2}
+  .sm-ck i{position:absolute;inset:0;border-radius:6px;border:1.5px solid var(--fill-28);
+    background:var(--fill-06)}
+  .sm-ck input:checked + i{background:var(--link);border-color:var(--link)}
+  .sm-ck input:checked + i::after{content:'✓';position:absolute;left:0;right:0;top:0;
+    line-height:19px;text-align:center;font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));color:var(--panel);font-weight:700}
+  .sm-card.pick{border-color:var(--link);background:rgba(90,200,250,.10)}
+  /* 卡片右侧图标按钮（编辑 / 更多） */
+  .sm-ib{flex:0 0 auto;width:30px;height:30px;padding:0;border-radius:9px;background:var(--fill-14);
+    border:1px solid var(--fill-22);color:var(--on-brand);font-size:calc(14px * var(--fs-scale,1) * var(--fs-user,1));line-height:1;
+    display:inline-flex;align-items:center;justify-content:center}
+  /* 图标按钮统一用内联 SVG 绘制：不依赖系统字体是否收录某个符号。
+     某些机型缺字形会让「更多 / 编辑 / 全屏」等符号显示成「口」或豆腐块，SVG 用 currentColor 着色、
+     1em 尺寸跟随按钮字号，天然对齐且各机型一致。 */
+  .sm-ib svg,.pl-right button svg,.pl-center button svg{display:block;width:1em;height:1em}
+  /* 按钮文字一律不换行：窄屏被压扁时中文按钮会被挤成竖排（一字一行）。 */
+  button{white-space:nowrap}
+  .sm-ib:disabled{opacity:.35}
+  .sm-ib.on{background:var(--txt-mid);border-color:var(--link-soft);color:var(--panel)}
+  .sm-ib:active{background:var(--fill-24)}
+  /* ---- 源管理：页头（标题 + 右上角「更多」图标按钮） ---- */
+  .sm-head{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+  .sm-head .srctitle{margin:0;flex:1;min-width:0}
+  /* 「更多」菜单：fixed 浮层，由 JS 贴着触发按钮定位（不再在卡片下方撑开） */
+  .sm-menu{position:fixed;z-index:70;display:flex;flex-direction:column;gap:6px;padding:8px;
+    border-radius:12px;background:var(--panel);border:1px solid var(--fill-14);
+    box-shadow:0 14px 34px var(--overlay-55);animation:smMenuIn .12s ease-out}
+  @keyframes smMenuIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+  .sm-menu button{width:100%;height:34px;padding:0 12px;text-align:left;border-radius:9px;
+    background:var(--fill-08);border:1px solid var(--fill-12);color:var(--txt-mid);
+    font-family:inherit;font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));white-space:nowrap}
+  .sm-menu button.del{color:var(--danger-mid);border-color:var(--danger-bd)}
+  .sm-menu button:disabled{opacity:.45}
+  .sm-menu-tip{font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--danger-strong);padding:0 2px 2px;
+    line-height:1.5;white-space:normal}
+  /* 批量选择条 */
+  /* 批量操作条：悬浮在「固定头下方」原位，不参与源列表的文档流。
+     原来它是流内元素，一出现就把列表整体顶下去；现在改为覆盖层，列表位置不动。
+     用 absolute 而非 fixed：.page 带 transform 过渡，fixed 会以它为包含块导致漂移；
+     absolute 相对 #pageSrc（inset:0 铺满）定位，与滚动区互不影响，
+     且天然被 .page 的 overflow:hidden 裁住。top 由 renderSelBar() 实测头部底边后写入。 */
+  .sm-selbar{position:absolute;left:12px;right:12px;top:0;z-index:80;pointer-events:auto;
+    display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:9px 10px;margin-bottom:0;
+    border-radius:11px;background:var(--panel2-a-94);border:1px solid rgba(90,200,250,.32);
+    box-shadow:0 10px 26px var(--overlay-50);
+    -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+  .sm-selbar>span{font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-mid);margin-right:auto}
+  .sm-selbar button{height:30px;padding:0 12px;border-radius:9px;background:var(--fill-08);
+    border:1px solid var(--fill-12);color:var(--txt-mid);font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  .sm-selbar button.del{color:var(--danger-mid);border-color:var(--danger-bd)}
+  .sm-selbar button.act{color:var(--ok-strong);border-color:var(--ok-bd)}
+  .sm-selbar.danger{background:rgba(255,128,128,.10);border-color:rgba(255,128,128,.34)}
+  .sm-card .sm-nm[data-use]{cursor:pointer}
+  .sm-acts{display:flex;gap:7px;margin-top:9px;flex-wrap:wrap}
+  .sm-acts button{flex:0 0 auto;background:var(--fill-08);border:1px solid var(--fill-12);
+    color:var(--txt-mid);font-family:inherit;font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));
+    padding:5px 12px;border-radius:9px;white-space:nowrap}
+  .sm-acts button:disabled{opacity:.45}
+  .sm-acts button.pri{background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent;color:var(--accent-solid-text);font-weight:600}
+  .sm-acts button.del{color:var(--danger-mid);border-color:var(--danger-bd)}
+  /* ---- 源管理：启停开关 ---- */
+  /* 源管理启停开关（b250）：视觉与「设置 → 后台保活」的 .sw 完全对齐。
+     改造前是 42×24 圆点 20、开启色写死 var(--link)（固定蓝，不跟主题色）；
+     设置页那颗是 44×26 圆点 20、开启色 linear-gradient(brand, brand2)。
+     两处都是开关，样式不一致会让人以为是两种不同的控件。
+
+     保留 label>input+i 结构（不改 JS）：源管理的开关需要原生 checkbox
+     的可访问性与点击热区，换成 button 要重写事件绑定，收益为零。
+     下面用同一条规则块的内联注释标明与 ui-rest.css 的对应关系，
+     以后改一侧务必同步另一侧。 */
+  .sm-sw{flex:0 0 auto;position:relative;width:44px;height:26px;display:inline-block}
+  .sm-sw input{position:absolute;opacity:0;width:100%;height:100%;margin:0;z-index:2;cursor:pointer}
+  .sm-sw i{position:absolute;inset:0;border-radius:13px;background:var(--panel2);
+    border:1px solid var(--line);box-shadow:none;transition:background .18s ease,border-color .18s ease}
+  .sm-sw i::after{content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;
+    background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .18s ease}
+  .sm-sw input:checked + i{background:linear-gradient(135deg,var(--brand),var(--brand2));
+    border-color:transparent}
+  .sm-sw input:checked + i::after{transform:translateX(18px)}
+  .sm-sw input:disabled + i{opacity:.45}
+  .sm-sw input:checked + i::after{transform:translateX(18px)}
+  /* ---- 源管理：连接测试结果 ---- */
+  .sm-test{margin-top:8px;font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));line-height:1.5;
+    padding:6px 9px;border-radius:8px;word-break:break-all}
+  .sm-test.run{background:var(--fill-06);color:var(--txt-dim)}
+  .sm-test.ok{background:rgba(120,230,160,.12);color:var(--ok-strong)}
+  .sm-test.fail{background:rgba(255,128,128,.12);color:var(--danger-soft)}
+  /* ---- 源管理：源测试分栏结果（搜索 / 分类 / 详情） ---- */
+  .sm-probe{margin-top:9px;display:flex;flex-direction:column;gap:7px}
+  .sm-psec{border-radius:9px;background:var(--fill-05);
+    border-left:3px solid var(--fill-16);padding:7px 9px}
+  .sm-psec.ok{border-left-color:var(--ok-strong)}
+  .sm-psec.fail{border-left-color:var(--danger-soft)}
+  .sm-psec.skip{opacity:.6}
+  .sm-phd{display:flex;align-items:center;gap:6px;font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));
+    font-weight:600;color:var(--txt-mid)}
+  .sm-phd .st{margin-left:auto;font-weight:400;font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));
+    color:var(--txt-dim)}
+  .sm-psec.ok .sm-phd .st{color:var(--ok-strong)}
+  .sm-psec.fail .sm-phd .st{color:var(--danger-soft)}
+  .sm-purl{font-size:calc(10px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-dim);margin-top:3px;
+    word-break:break-all}
+  .sm-pmsg{font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-dim);margin-top:4px;
+    word-break:break-all}
+  .sm-psec.fail .sm-pmsg{color:var(--danger-soft)}
+  .sm-pmeta{font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-mid);margin-top:4px;
+    display:flex;flex-wrap:wrap;gap:3px 10px}
+  .sm-pmeta i{font-style:normal;color:var(--txt-dim)}
+  .sm-plist{margin-top:5px;display:flex;flex-direction:column;gap:4px;
+    max-height:200px;overflow:auto}
+  .sm-pit{display:flex;gap:7px;align-items:flex-start;font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));
+    color:var(--txt-mid);background:var(--fill-04);border-radius:7px;padding:5px 7px}
+  .sm-pit>b{color:var(--txt-dim);font-weight:400;min-width:15px;text-align:right;
+    font-size:calc(10px * var(--fs-scale,1) * var(--fs-user,1));flex:none}
+  .sm-pit .tx{flex:1;min-width:0;word-break:break-all}
+  .sm-pit .rm{color:var(--txt-dim)}
+  .sm-pit .ln{color:var(--txt-dim)}
+  .sm-ptag{display:inline-block;font-size:calc(9.5px * var(--fs-scale,1) * var(--fs-user,1));padding:1px 6px;
+    border-radius:5px;background:var(--link-bg);color:var(--link-soft)}
+  .sm-psec .sm-more{font-size:calc(10px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-dim);margin-top:3px}
+  .sm-cov{font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--ok-soft);margin-top:4px;word-break:break-all;line-height:1.5}
+  .sm-cov.bad{color:var(--warn-soft)}
+  /* ---- 源测试：自定义影片名 / 分项按钮 / 规则明细 / 二级解析 ---- */
+  .sm-kwrow{display:flex;gap:7px;margin:2px 0 7px}
+  .sm-kwrow input{flex:1;min-width:0;padding:8px 10px;border-radius:9px;
+    border:1px solid var(--fill-14);background:var(--fill-06);
+    color:var(--txt-strong);font-family:inherit;font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  .sm-kwrow button{flex:none;padding:8px 13px;border-radius:9px;border:1px solid var(--fill-14);
+    background:var(--fill-06);color:var(--txt-strong);font-family:inherit;
+    font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  .sm-segrow{display:flex;gap:7px;margin:0 0 8px}
+  .sm-segrow button{flex:1;padding:8px 0;border-radius:9px;border:1px solid var(--fill-14);
+    background:var(--fill-05);color:var(--txt-mid);font-family:inherit;
+    font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1))}
+  .sm-segrow button.on{border-color:var(--brand-bd);color:var(--link-soft);background:var(--link-bg2)}
+  .sm-rules{margin-top:7px;padding-top:6px;border-top:1px dashed var(--fill-12)}
+  .sm-rtitle{font-size:calc(10px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-dim);margin-bottom:4px}
+  .sm-rrow{display:flex;gap:7px;align-items:flex-start;
+    font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));line-height:1.5;word-break:break-all}
+  .sm-rrow .k{flex:none;min-width:58px;color:var(--txt-dim)}
+  .sm-rrow .v{flex:1;min-width:0;color:var(--txt-mid)}
+  .sm-rrow.ok .v{color:var(--ok-soft)}
+  .sm-rrow.bad .v{color:var(--warn-soft)}
+  .sm-rrow.skip .v{color:var(--txt-dim)}
+  .sm-rrule{font-size:calc(9.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-dim);margin:0 0 3px 65px;
+    word-break:break-all}
+  .sm-pdiag{margin-top:7px;padding:6px 8px;border-radius:8px;background:var(--fill-04);
+    border-left:3px solid var(--fill-16);font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));
+    color:var(--txt-mid);word-break:break-all;line-height:1.55}
+  .sm-pdiag.ok{border-left-color:var(--ok-strong)}
+  .sm-pdiag.bad{border-left-color:var(--danger-soft)}
+  .sm-pdiag .hd{font-weight:600;color:var(--txt-mid);margin-bottom:3px}
+  .sm-pdiag .ln{color:var(--txt-dim)}
+  .sm-pdiag .res{color:var(--link-soft);margin-top:2px}
+  .sm-pdiag.ok .res{color:var(--ok-soft)}
+  .sm-pdiag.bad .res{color:var(--danger-soft)}
+  /* ---- 源管理：底部操作栏 ---- */
+  .sm-bar{display:flex;gap:9px;margin-top:14px}
+  .sm-bar button{flex:1;padding:11px 0;border-radius:11px;border:1px solid var(--fill-14);
+    background:var(--fill-06);color:var(--txt-strong);font-family:inherit;
+    font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1))}
+  .sm-bar button.pri{background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent;color:var(--accent-solid-text);font-weight:600}
+
+  .sf-field{margin-bottom:12px}
+  .sf-field label{display:block;font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-dim);margin-bottom:5px}
+  .sf-field input,.sf-field textarea,.sf-field select{width:100%;box-sizing:border-box;padding:9px;border-radius:9px;
+    background:var(--fill-06);border:1px solid var(--fill-12);color:var(--txt-strong);
+    font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));font-family:inherit}
+  .sf-field textarea{min-height:78px;resize:vertical;line-height:1.6}
+  .sf-field select{appearance:none;-webkit-appearance:none;padding-right:26px}
+  /* ===== 源类型自定义下拉（b207）=====
+     外观与 .sf-field 里的输入框完全一致，右侧带箭头，
+     点击弹应用内浮层（.sf-pick），不再用系统原生 <select> 的白色列表。 */
+  .sf-selbtn{width:100%;box-sizing:border-box;padding:9px;border-radius:9px;
+    background:var(--fill-06);border:1px solid var(--fill-12);color:var(--txt-strong);
+    font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));font-family:inherit;
+    display:flex;align-items:center;gap:8px;text-align:left;cursor:pointer}
+  .sf-selbtn:active{opacity:.75}
+  .sf-selbtn .sf-selbtn-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* b239：不用 opacity（会让该图层栅格化，细描边会被抹掉），改调 color */
+  .sf-selbtn svg{flex:0 0 auto;width:16px;height:16px;color:var(--txt-dim)}
+  /* 浮层内的选项列表 */
+  .sf-pick{display:flex;flex-direction:column;gap:6px}
+  .sf-pick-item{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;
+    padding:11px 12px;border-radius:10px;text-align:left;cursor:pointer;
+    background:var(--panel2);border:1px solid var(--line);color:var(--text);
+    font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));font-family:inherit}
+  .sf-pick-item:active{opacity:.8}
+  .sf-pick-item.on{background:var(--brand-12);border-color:var(--brand);color:var(--brand);font-weight:600}
+  .sf-pick-txt{flex:1;min-width:0}
+  .sf-pick-ck{flex:0 0 auto;width:16px;height:16px;display:flex;align-items:center;justify-content:center}
+  .sf-pick-ck svg{width:12px;height:12px}
+  .sf-hint{font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));color:var(--c-6b7684);line-height:1.7;margin-top:5px}
+  /* b212：请求头「填入 User-Agent」按钮，做成低调的次要按钮 */
+  .sf-ua-btn{display:inline-block;margin-top:2px;padding:6px 11px;border-radius:8px;
+    background:var(--fill-06);border:1px solid var(--fill-12);color:var(--link);
+    font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));font-family:inherit;
+    cursor:pointer;line-height:1.4}
+  .sf-ua-btn:active{opacity:.7}
+  /* b213：label 与右侧小按钮同行 */
+  .sf-label-row{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+  .sf-label-row label{margin-bottom:0;flex:1;min-width:0}
+  .sf-grab-btn{flex:0 0 auto;padding:4px 10px;border-radius:7px;
+    background:var(--brand-12);border:1px solid var(--brand);color:var(--brand);
+    font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));font-family:inherit;
+    cursor:pointer;line-height:1.5;font-weight:600}
+  .sf-grab-btn:active{opacity:.7}
+  /* b214：UA 模板选择器。复用 .sf-selbtn 的外观，但它是次要操作，
+     整体稍矮一点，避免和上面的「源类型」抢视觉重心。 */
+  .sf-ua-sel{padding:7px 9px;font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  .sf-ua-sel svg{width:10.5px;height:10.5px}
+  /* b215：UA 选择器紧贴请求头框，左侧下拉、右侧一行说明，整体只占一行高度 */
+  .sf-ua-row{display:flex;align-items:center;gap:9px;margin-top:7px}
+  .sf-ua-row .sf-ua-sel{flex:0 0 auto;width:auto;max-width:52%}
+  .sf-ua-tip{flex:1;min-width:0;margin-top:0}
+  /* 「不推荐」是模板列表里的次要提示，不抢选项本身的视觉 */
+  .sf-pick-warn{font-size:calc(10px * var(--fs-scale,1) * var(--fs-user,1));
+    color:var(--warn-soft);border:1px solid rgba(255,170,60,.45);
+    border-radius:5px;padding:0 5px;margin-left:4px;vertical-align:middle}
+
+  .sf-warn{display:block;margin-top:6px;padding:7px 9px;border-radius:8px;background:rgba(255,170,60,.12);border:1px solid rgba(255,170,60,.35);color:var(--warn-soft);font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));line-height:1.55;word-break:break-all}
+  /* ---- 源编辑页：Legado 范式分区表单 ---- */
+  .sf-sec{display:flex;align-items:baseline;gap:8px;font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));
+    color:var(--link);font-weight:600;letter-spacing:.4px;margin:16px 0 9px;padding-left:9px;
+    border-left:3px solid var(--link)}
+  .sf-sec span{color:var(--c-6b7684);font-weight:400;letter-spacing:0;font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  .sf-field.sf-half{display:inline-block;width:calc(50% - 10px);margin-right:8px;
+    vertical-align:top;box-sizing:border-box;margin-bottom:10px}
+  .sf-field.sf-half input{font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1))}
+  .sf-pane{display:block}
+  .sf-tipwrap,.srctip{font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-dim);line-height:1.75;
+    background:var(--fill-04);border-radius:10px;padding:9px 10px;margin-bottom:11px}
+  .sf-tipwrap button{margin-top:7px}
+  .srctip code,.sf-tipwrap code{color:var(--link);background:rgba(90,200,250,.1);
+    padding:1px 5px;border-radius:5px;font-size:calc(10px * var(--fs-scale,1) * var(--fs-user,1))}
+  .sf-tpl{display:inline-block;padding:6px 11px;border-radius:8px;border:1px solid rgba(90,200,250,.5);
+    background:rgba(90,200,250,.12);color:var(--link);font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));cursor:pointer}
+  .sf-tpl:active{transform:scale(.97)}
+  .sm-rule{font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-dim);margin-top:5px;line-height:1.55;
+    font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+  .sm-rule.none{color:var(--warn-soft);font-family:inherit}
+  .sfbtns{display:flex;gap:10px;margin-top:16px}
+  .sfbtns button{flex:1;padding:10px 0;border-radius:10px;border:1px solid var(--fill-14);
+    background:var(--fill-06);color:var(--txt-strong);font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));font-family:inherit}
+  .sfbtns button.pri{background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent;color:var(--accent-solid-text);font-weight:600}
+  #smImpMsg{min-height:16px}
+  /* =======================================================================
+     b29：四页容器 + 底部标签栏（原左侧抽屉已结构性移除）
+     ======================================================================= */
+  .pages{flex:1;position:relative;overflow:hidden;min-height:0}
+  /* b284：display:flex 必须写在基础规则里，不能只写在 .on 上。
+     原来基础规则只有 flex-direction:column 而没有 display，
+     即隐藏态是 display:block —— flex-direction 对 block 容器无效。
+     后果：离开「我的」页的瞬间（.on 被移除），容器从 flex 退回 block，
+     第 38 行的 .mine-set{margin-top:auto} 是 flex 专属属性、随之失效，
+     该区块回落到文档流中 #mineBody 之后；而 #mineBody 的 flex:1 也同时
+     失效、按内容高度收缩 —— 于是「免责声明/关于/版本号」在淡出的 .22s
+     里先向上跳一段再消失（用户截图看到的就是这一幕）。
+     影响面不止「我的」页：凡是依赖 flex 布局的页面（含 .page-body 的
+     flex:1 撑高）在隐藏态都会经历同样的布局塌陷，只是那些页面内容
+     本身撑满、跳变不明显。故在基础规则统一补 display:flex。
+     隐藏仍由 opacity + pointer-events 承担，不影响过渡动画。 */
+  .page{display:flex;position:absolute;inset:0;flex-direction:column;overflow:hidden;min-height:0;
+    opacity:0;pointer-events:none;transform:translateY(6px);visibility:hidden;
+    transition:opacity .22s ease,transform .22s ease,visibility 0s linear .22s;}
+  .page.on{opacity:1;pointer-events:auto;transform:none;visibility:visible;
+    transition:opacity .22s ease,transform .22s ease,visibility 0s linear 0s;}
+  /* overflow-x:hidden（b267）
+     为什么必须显式写：本页内的 sticky 头用「负 margin 拉满 + 等量 padding 退回」
+     把背景铺到容器的左右内边距上（见 mine-list / mine-sub 规则）。
+     盒子宽度算下来正好等于容器宽度，理论上不溢出；
+     但一旦内部有超长内容（长文件名、不换行的路径），就会撑出 1~2px，
+     而 overflow-y:auto 会把 overflow-x:visible 计算成 auto，
+     于是出现一条横向滚动条 —— 在移动端表现为整页可以左右滑动，很难受。
+     这里直接禁掉横向滚动，纵向滚动不受影响。 */
+  .page-body{flex:1;overflow-y:auto;overflow-x:hidden;
+    -webkit-overflow-scrolling:touch;min-height:0;
+    padding:8px 12px calc(var(--sab,env(safe-area-inset-bottom)) + 14px)}
+  /* 「我的」页二级内容：必须同步渲染 + 纯 CSS 轻微淡入。
+     历史上用 style.opacity + setTimeout(180) 做淡入，导致点功能点 / 删除记录后
+     有约 180ms 空白窗口（表现为「隔一会儿才显示」）。 */
+  #mineBody{opacity:1;transition:none}
+  /* b281：二级页面切换的入场动画（淡入 + 上移）。
+     触发链（已有，无需改 JS）：
+       renderMineView() 末尾调 mineFadeIn() → 移除 .mine-in → void offsetWidth
+       强制重排 → 重新加 .mine-in。这个「强制重排」是关键，它让 animation
+       每次都能从头播放，否则同类名重复添加不会重新触发动画。
+     覆盖 11 个二级页面：profile / history / fav / dl / dldetail / epwatch /
+       log / perm / setting / theme / backup。
+     原动画只有 opacity .55→1（.14s），幅度太轻几乎看不出，且没有位移。
+     现改为 opacity 0→1 配 translateY(6px)→0，与一级 tab 切换
+     （.page 的 translateY(6px) + opacity）方向和幅度一致，观感统一。
+     时长 .14s → .2s：太短会显得生硬，.2s 与 .page 的 .22s 接近。
+     注意：位移只用 6px 而不是更大，因为 #mineBody 是滚动容器
+     （.page-body 有 overflow-y:auto），位移过大会让底部内容瞬间被裁。 */
+  #mineBody.mine-in{animation:mineIn .2s cubic-bezier(.4,0,.2,1) both}
+  @keyframes mineIn{
+    from{opacity:0;transform:translateY(6px)}
+    to{opacity:1;transform:translateY(0)}
+  }
+  /* 分类页占位 */
+  .cat-empty{text-align:center;color:var(--sub);line-height:2;padding:16vh 26px 0;
+    font-size:calc(13.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  /* b239：同 .empty .big，避免父级 opacity 栅格化掉细线图标 */
+  .cat-empty .big{display:block;font-size:calc(42px * var(--fs-scale,1) * var(--fs-user,1));
+    color:var(--txt-mid);margin-bottom:14px}
+  .cat-empty .big .ico{opacity:1}
+  .cat-empty .sub{display:inline-block;margin-top:10px;font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));opacity:.8;line-height:1.9}
+  /* 分类页下拉刷新指示器（b85）：属于影片列表内部（分类标签栏之后、片库网格之前），
+     跟手时直接展开自身高度把网格往下推，不用 absolute 覆盖整页 —— 它就是列表的一部分，
+     随列表滚走，也不会压住分类标签栏。跟手阶段无 transition（避免迟滞），
+     松手后加 .back 走一段收尾动画。--pull 由 JS 写入。 */
+  .cat-pull{height:var(--pull,0px);overflow:hidden;
+    display:flex;align-items:center;justify-content:center;gap:7px;pointer-events:none;
+    font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub);
+    opacity:0;transition:none}
+  .cat-pull.on{opacity:1}
+  .cat-pull.back{transition:height .22s ease, opacity .22s ease}
+  .cat-pull .cpi{display:inline-block;line-height:1;font-size:calc(15px * var(--fs-scale,1) * var(--fs-user,1));
+    transition:transform .15s ease}
+  .cat-pull.ready .cpi{transform:rotate(180deg)}
+  /* 分类页内联提示条（b86）：刷新结果/缓存状态/加载失败都显示在片库列表内部顶部，
+     随列表一起滚走；以前这些走 setStatus 写首页状态栏，但 homeStatusAllowed() 在非首页
+     直接 return —— 分类页里等于什么都没有，用户看不到任何反馈。 */
+  .cat-note{margin:0 0 8px;padding:7px 12px;border-radius:10px;pointer-events:none;
+    background:rgba(122,168,255,.13);color:var(--txt-mid);text-align:center;
+    font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));line-height:1.45;
+    animation:catNoteIn .18s ease}
+  .cat-note.err{background:rgba(255,90,90,.15);color:var(--danger-strong)}
+  @keyframes catNoteIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+  /* b108（方案B）：分类页固定头部 —— 源tab栏 + 分类tab栏放在这里，不随卡片列表滚动。
+     flex:0 0 auto 保证它只占自身高度；底部留 8px 与滚动区隔开。
+     安全区内边距从 .cat-body 移到此处，避免滚动内容顶到状态栏。 */
+  .cat-head{flex:0 0 auto;
+    padding:calc(var(--sat,env(safe-area-inset-top)) + 2px) calc(var(--sar,env(safe-area-inset-right)) + 12px) 0 calc(var(--sal,env(safe-area-inset-left)) + 12px);
+    background:transparent}
+  /* 分类页页体（原顶部「播放源」卡片已移除，顶部改留安全区） */
+  /* b108：安全区内边距已上移到 .cat-head，这里只保留左右+底部内边距 */
+  .cat-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;
+    padding:8px calc(var(--sar,env(safe-area-inset-right)) + 12px) 12px calc(var(--sal,env(safe-area-inset-left)) + 12px)}
+  /* 分类页：分类标签栏 + 网格 */
+  .cat-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid var(--line)}
+  .cat-tab{flex:0 0 auto;padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:var(--fill-055);color:var(--text);font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));white-space:nowrap;line-height:1.35}
+  .cat-tab.active{background:linear-gradient(135deg,var(--brand),var(--brand2));color:var(--on-brand);border-color:transparent}
+  .cat-tab:active{opacity:.82}
+  /* b108（方案B）：.cat-grid 不再自己滚动 —— 滚动容器统一为 #catBody。
+     否则嵌套滚动会让 #catBody.scrollTop 恒为 0，导致下拉刷新顶部判定、
+     滚动位置记忆（catScrollY）、返回顶部全部失效。 */
+  .cat-grid{min-height:0}
+  /* 源管理页：拆成「固定头 + 独立滚动体」，滑动源列表时标题/统计/搜索/筛选不动。
+     结构与分类页 #catHead + #catBody 一致；两者都不设嵌套滚动，
+     保证 #srcBody.scrollTop 可信（重置滚动位置、下拉刷新等逻辑依赖它）。 */
+  /* 直链页 #pageLive 与源管理同构，必须共用这套内边距：
+     否则头部会顶到状态栏、左右也贴边（内容挤在屏幕边缘）。 */
+  #pageSrc .src-head,#pageLive .src-head{flex:0 0 auto;
+    padding:calc(var(--sat,env(safe-area-inset-top)) + 2px) calc(var(--sar,env(safe-area-inset-right)) + 12px) 0 calc(var(--sal,env(safe-area-inset-left)) + 12px);background:transparent}
+  #pageSrc .src-body,#pageLive .src-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;
+    padding:2px calc(var(--sar,env(safe-area-inset-right)) + 12px) calc(var(--sab,env(safe-area-inset-bottom)) + 14px) calc(var(--sal,env(safe-area-inset-left)) + 12px)}
+  /* 批量条是纯覆盖层：不给滚动区加 padding。
+     加留白虽然能避免遮挡首张卡，但会把列表整体推下去 ——
+     正是要消除的「挤兑」现象。宁可作为浮层盖住列表顶部，
+     列表本身仍可正常滚动，滚一下就露出被盖住的部分。 */
+  /* 表单 / 导入导出模式：固定区没有内容，页体自己留出状态栏安全区。
+     用类名而不是 :empty —— innerHTML='' 后仍可能残留空白文本节点，:empty 会失效。 */
+  #pageSrc.no-srchead .src-body{padding-top:calc(var(--sat,env(safe-area-inset-top)) + 2px)}
+  /* 我的页 */
+  .mine-head{display:flex;align-items:center;gap:12px;flex:0 0 auto;
+    padding:calc(var(--sat,env(safe-area-inset-top)) + 2px) calc(var(--sar,env(safe-area-inset-right)) + 16px) 14px calc(var(--sal,env(safe-area-inset-left)) + 16px);border-bottom:1px solid var(--line)}
+  .mine-info{flex:1;min-width:0}
+  /* b287：头部可点进「账号」页，给按压反馈 + 右侧箭头。
+     用 .tappable 而不是直接写 .mine-head —— 以后若某处需要不可点的头部
+     （如未初始化状态），去掉这个类即可。 */
+  .mine-head.tappable{cursor:pointer;transition:background .14s ease}
+  .mine-head.tappable:active{background:var(--panel2)}
+  .mine-head .mh-chev{flex:0 0 auto;display:flex;align-items:center;
+    color:var(--sub);opacity:.7}
+  .mine-head .mh-chev .ico{width:16px;height:16px;font-size:16px}
+  /* b293：签到按钮（原右侧箭头位置）。
+     做成描边小按钮而不是纯文字：位置在头部右端，纯文字容易被误认为提示文字；
+     描边给出「可点」的明确暗示。尺寸贴合行高，不与头像区抢视觉。 */
+  .mine-head .mh-signin{flex:0 0 auto;height:30px;padding:0 13px;border-radius:8px;
+    border:1px solid var(--brand);background:transparent;color:var(--brand);
+    font-family:inherit;font-weight:700;cursor:pointer;
+    font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  .mine-head .mh-signin:active{background:var(--brand-weak,rgba(125,160,255,.14))}
+  /* 已签到：降级为灰调 + 禁用态，避免已完成后仍在视觉上「催促」用户 */
+  .mine-head .mh-signin.done{border-color:var(--line);color:var(--sub)}
+  .mine-head .mh-signin:disabled{cursor:default;opacity:.85}
+  .mine-head .mh-signin:disabled:active{background:transparent}
+  /* b283：「我的」页一级菜单 —— 左右与二级页对齐，上下放宽，去掉横线。
+     左右：.mine-menu 12px + .ditem 4px = 16px，
+       与头像区 .mine-head(16px)、二级页 .page-body(12px)+.setrow(4px)=16px 一致。
+     上下：行内 padding 用 8px，与二级页 .setrow 的 padding:8px 4px 完全相同，
+       于是相邻两行的留白都是 8+8=16px，两页的行距节奏一致。
+       行高靠 min-height:54px 撑到与二级页「有按钮的行」同高
+       （.setrow 内部按钮 38px + 上下各 8px = 54px）。
+       菜单块自身 padding 从 4px 提到 8px，与头像区下方和底部区块拉开。
+     为什么去掉横线：一级菜单是「入口导航」，用量子化的留白分组比逐行画线更轻；
+       横线更适合二级页那种密集的设置项列表。两页的形态本来不同，
+       强行统一分隔方式反而互相拖累。
+     注：--mine-line 变量保留（二级页 .setrow 仍在用），这里不再引用。 */
+  .mine-menu{flex:0 0 auto;padding:8px 12px 8px;display:flex;flex-direction:column;gap:0}
+  /* 只改高度与内边距；border / border-radius 沿用 ui-rest.css 里 .ditem 原值
+     （border:none + radius:12px）—— b282 曾为配合横线把圆角改成 0，现已还原。 */
+  #mineMenu .ditem{height:auto;min-height:54px;padding:8px 4px}
+  /* 高亮态：去线后不再有「色块压住横线」的顾虑，
+     直接沿用 ui-rest.css 里 .ditem 原本的圆角 12px + --panel2 底色，
+     点击反馈是完整的圆角块，与全站的卡片式观感一致。 */
+  #mineMenu .ditem:active{background:var(--panel2)}
+  /* .active（当前所在项）：左侧品牌色竖条 + 文字保持亮色。
+     注：一级菜单在进入二级页时会被 display:none 隐藏（05-debug.js:712），
+     所以这个高亮主要作用于「停留在一级菜单」的场景。 */
+  #mineMenu .ditem.active{
+    background:transparent;color:var(--text);
+    box-shadow:inset 3px 0 0 var(--brand)}
+  /* 我的页底部：免责声明 / 关于（b50 改造：去右箭头、背景透明、整体居中并排，
+     中间一条细竖线分隔，按钮宽度只比文本略大 —— 故 padding 仅 6px/10px）
+     + 版本行（b51 改造：由抽屉底部迁到协议/关于下方，样式与二者一致） */
+  /* 我的页底部固定区（b51）：用户协议 / 关于 / 版本号 三行同属一个整体。
+     margin-top:auto 让它在 .page（flex column）中始终贴底——mineBody 撑满中间
+     剩余高度（内容多时其内部滚动），本区块因此永远位于最下方，后续再加功能
+     也只会把新内容排在它上面。 */
+  .mine-set{flex:0 0 auto;margin-top:auto;padding:6px 10px calc(8px + env(safe-area-inset-bottom,0px))}
+  .mset-row{display:flex;align-items:center;justify-content:center;background:transparent}
+  .mset-btn{display:inline-flex;align-items:center;justify-content:center;
+    border:none;background:transparent;color:var(--sub);font-family:inherit;
+    font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;line-height:1.2;
+    padding:6px 10px;border-radius:8px;white-space:nowrap}
+  .mset-btn:active{color:var(--brand)}
+  .mset-sep{flex:0 0 auto;width:1px;height:11px;background:var(--line)}
+  /* 版本行（b51）：紧跟协议/关于下方，居中；字号 / 字重 / 颜色与 .mset-btn 一致，
+     仅不可点击（故无 active 态），文本形如 "版本 v1.0.0 bN" */
+  .mset-ver{margin-top:2px}
+  .mset-ver .vval{font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;line-height:1.2;
+    color:var(--sub);padding:6px 10px;white-space:nowrap}
+  /* 子视图返回头（我的页二级页） */
+  .subhead{display:flex;align-items:center;gap:10px;margin:0 0 8px}
+  /* ===== 「历史播放 / 我的收藏」固定头（b191）=====
+     顶栏（返回+标题+清空）和筛选栏包在同一个 .mine-top 里，由一个 sticky 元素承担。
+
+     b190 用 margin-top:-12px 抵消 .page-body 的 padding-top，结果顶部露出一条
+     列表卡片的白色横条：sticky 贴靠的是 **margin box**，而 -12px 的负 margin 让
+     margin box 比 border box 高 12px —— 贴到 top:0 时，真正带背景的 border box
+     停在 y=12，上方 12px 是透明的，滚动时下面的卡片就从缝里透出来。
+     （用户截图确认：露出的正是列表卡片本身）
+
+     b191 改成在容器上直接清掉 padding-top（见下面的 .mine-list 规则），
+     .mine-top 不再需要任何负 margin，border box 与 margin box 重合，
+     top:0 即精确贴住容器顶端，零位移零缝隙。 */
+
+  /* 这两个页面自己管理顶部留白：容器 padding-top 归零，让固定头真正贴合顶部。
+     padding-left/right 保留 —— 它决定列表卡片的左右边距，不能动。 */
+  #mineBody.mine-list{padding-top:0}
+
+  /* 上下留白各 8px，全部由这里的 padding 单独决定。
+     b267 修：横向必须「负 margin 拉满 + 等量 padding 退回」。
+     原因：sticky 的背景只覆盖自身盒子，而容器 .page-body 有 12px 左右内边距，
+     那两条竖缝没有背景 —— 滚动时下方内容（色板、卡片）会从缝里穿过去，
+     表现为「顶部标题左侧空出一块」。
+     写法解释：margin:0 -12px 把盒子撑到容器左右边缘（宽度 +24px），
+     再用相同的 padding:0 12px 把内容顶回原位。
+     两者抵消后内容位置完全不变（不是"标题比内容宽"），
+     只是把背景铺到了原本透明的缝隙上。 */
+  #mineBody.mine-list > .mine-top{position:sticky;top:0;z-index:20;
+    background:var(--bg);
+    margin:0 -12px;
+    padding:8px 12px}
+  /* b193：margin-bottom 必须是 0 —— 这里是「标题上下不等高」的真正原因。
+     .subhead 基础规则带 margin:0 0 12px，b192 我把它改成 4px 并注释
+     「与包裹层 padding-bottom 保持同值」，那是错的：margin 和 padding 是
+     相加关系，于是实际变成
+       顶部 = padding-top 4
+       底部 = margin-bottom 4 + padding-bottom 4 = 8
+     下面比上面多一倍，标题看起来偏上。
+     现在 margin 归零、padding 上下同为 8px，上下严格相等且不会被加倍。
+     收藏页的筛选栏紧接其后，间距由它自己 .favtags 的 padding 提供，不受影响。 */
+  #mineBody.mine-list > .mine-top > .subhead{margin-bottom:0}
+
+  /* ===== 设置类二级页固定头（b262）=====
+     设置 / 个人资料 / 外观 / 权限 / 备份恢复 / 追剧清单 / 错误日志
+     这 7 个页面，顶部「返回 + 标题」不应随内容滚动。
+
+     与上面 mine-list 的区别：那几页的顶栏包在 .mine-top 里，
+     这里 .subhead 是 #mineBody 的直接子元素，没有包裹层，
+     所以 sticky 直接挂在 .subhead 上。
+
+     这里踩的是同一个坑（见上方 b191 的长注释）：
+     sticky 贴靠的是 margin box，而 #mineBody 有 padding-top，
+     若不在这一类页面把 padding-top 归零，subhead 贴到 top:0 时
+     上方会留下 padding 高度的透明缝，滚动时下面的内容从缝里透出来。
+     所以和 mine-list 一样清掉 padding-top，把顶部留白交给 .subhead 自己的
+     padding 决定（上下对称，避免标题看起来偏上）。
+
+     背景色必须是不透明的 var(--bg)：sticky 元素滚动时下面有内容经过，
+     半透明会让文字叠在一起看不清。 */
+  #mineBody.mine-sub{padding-top:0}
+  /* b267：横向同样用「负 margin 拉满 + 等量 padding 退回」。
+     上一版（b262）在这里写了「不做负 margin，否则标题比内容宽」——
+     那个判断是错的：-12px 的 margin 与 +12px 的 padding 互相抵消，
+     内容的左边缘仍停在容器的 12px 内边距处，位置不变。
+     真正的效果只是让背景延伸到缝隙上。
+     纵向 margin 保持 0（见 b193：margin 与 padding 会相加，会让标题偏上）。 */
+  #mineBody.mine-sub > .subhead{position:sticky;top:0;z-index:20;
+    background:var(--bg);
+    margin:0 -12px;
+    padding:8px 12px}
+  /* 右侧操作区（如「清空」）在窄屏上不换行 */
+  #mineBody.mine-sub > .subhead .t{flex:1;min-width:0;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap}
+  /* b230：返回按钮改放 SVG 图标后，靠 flex 居中而不是 line-height ——
+     原来用字符 ‹ 时靠 line-height:1 + 字号让字形落在中间，
+     换成 SVG 后如果还用 line-height，图标会偏上（基线对齐的副作用）。
+     font-size 保留：图标宽度用 1em，需要它来定基准尺寸。 */
+  .subhead .bk{width:34px;height:34px;flex:0 0 auto;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--text);font-family:inherit;
+    display:inline-flex;align-items:center;justify-content:center;
+    font-size:calc(18px * var(--fs-scale,1) * var(--fs-user,1))}
+  .subhead .t{font-size:calc(15px * var(--fs-scale,1) * var(--fs-user,1));font-weight:700}
+  /* 二级页返回条右侧操作区（如「清空」），靠右对齐 */
+  .subhead .sh-right{margin-left:auto;flex:0 0 auto;display:flex;align-items:center}
+  .subhead .sh-right button{height:32px;padding:0 14px;border-radius:9px;
+    border:1px solid var(--line);background:var(--panel2);color:var(--text);
+    font-family:inherit;font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  /* 权限页：状态色 + 说明文字 */
+  .perm-desc{padding:0 4px 10px;font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));
+    line-height:1.5;color:var(--sub)}
+  .perm-tip{margin:14px 4px 0;padding:10px 12px;border-radius:10px;
+    border:1px solid var(--line);background:var(--panel2);
+    font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));line-height:1.6;color:var(--sub)}
+  .usub.perm-ok{color:var(--ok-strong)}
+  .usub.perm-warn{color:var(--warn-soft)}
+  /* 底部标签栏 */
+  .tabbar{flex:0 0 auto;display:flex;align-items:stretch;border-top:1px solid var(--line);
+    background:var(--panel-a-99);padding-bottom:var(--sab,env(safe-area-inset-bottom))}
+  /* b86：软键盘弹起时底栏整条不参与布局（display:none），而不是只做位移。
+     b84/b85 用 transform 把底栏移出屏幕，但那只是「看起来移走了」——flex 里它仍占着自己那 60px，
+     键盘把视口压矮后这段空位就露在键盘正上方，显示成一条黑色长条（用户反馈的实际现象）。
+     display:none 让布局真正塌陷，剩余高度全给 .page，键盘上方不再有残留条带。
+     kb-pre = focusin 时立即预藏（键盘动画开始前），kb-open = 已量到键盘占位的兜底。
+
+     b276：选择器必须排除悬浮模式（加 :not(.tab-float)）。
+     这里原来写的是 'body.kb-pre .tabbar'，不带模式限定 —— 悬浮模式下
+     body 同样会挂 kb-pre/kb-open，于是这条也命中，把悬浮胶囊 display:none 掉。
+     而 display:none 与 opacity/transform 是「不同属性、不会互相覆盖」：
+     只要 display 是 none，元素根本不参与渲染，b274 加的淡入/位移动画
+     一次都播不出来 —— 表现就是「键盘收起后底栏瞬间出现，没有动画」。
+     经典模式仍需要这条（它的 .tabbar 是 flex 子项，必须真正塌陷，
+     否则键盘压矮视口后那段空位会露成一条黑条，见上面 b86 的说明）。 */
+  body:not(.tab-float).kb-pre .tabbar,
+  body:not(.tab-float).kb-open .tabbar{display:none}
+  .tbi{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    border:none;background:transparent;color:var(--sub);font-family:inherit;padding:9px 0 8px;
+    font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;transition:color .18s}
+  /* b230：图标从 emoji 换成 SVG 后，.tb-i 必须能容纳块级子元素。
+     原来靠 line-height:1 让 emoji 居中；SVG 是 22px 的固定块，
+     在 inline 容器里会按基线对齐并被 line-height 裁掉 —— 表现为「图标不见了」。
+     改成 inline-flex 后由 flex 居中对齐，与字符的排版规则解耦。 */
+  .tbi .tb-i{font-size:calc(18px * var(--fs-scale,1) * var(--fs-user,1));
+    display:inline-flex;align-items:center;justify-content:center;
+    width:22px;height:22px;line-height:1}
+  /* 行高用 1.25 而不是 1：拼音/注音类系统字体在字符上方带注音符号，
+     line-height:1 会把注音裁掉并与上方元素重叠（底栏图标压字）。
+     1.25 对普通字体只是略微松一点，视觉几乎无差别。 */
+  .tbi .tb-l{font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));line-height:1.25;font-weight:600}
+  /* b241：底部栏「悬浮胶囊」样式。
+     全部规则挂在 body.tab-float 下，flat 模式一条都不匹配 ——
+     这是「默认观感完全不变」的实现方式：不靠 JS 撤销样式，靠选择器不命中。
+     注意 .tabbar 从 flex 子项改为 fixed，脱离 body{display:flex} 的布局流，
+     5 个页面的滚动容器需要各自补底部 padding（见后续规则），否则内容被压住。 */
+  body.tab-float .tabbar{
+    position:fixed;left:12px;right:12px;z-index:60;
+    bottom:calc(var(--sab,env(safe-area-inset-bottom)) + 14px);
+    /* b234：栏体高 52px、内边距 5px（原 48 / 4）。
+       胶囊内高 = 52 - 5*2 - 2(边框) = 40px。
+       边框圆角随外框同步，保证端头仍是标准半圆（= 外框高的一半）。
+
+       b271：52 → 58（用户要求加高，取 +6 而非 +5，理由见下）。
+       取偶数是为了让所有派生值都落在整数上：
+         栏体 58 → 圆角 29
+         胶囊 58 - 10 - 2 = 46 → 圆角 23
+       若按 +5 加到 57，圆角会是 28.5、胶囊圆角 22.5，
+       半像素圆角在不同 DPR 下会被抗锯齿处理成略糊的边缘，
+       端头半圆的精度也会损失。用户的诉求是「加高」，奇偶不影响观感，
+       所以选 +6 让几何全部对齐。 */
+    /* b273：padding 5 → 9（用户要求 +4px）。
+       注意这会让胶囊变矮（栏体高恒为 58）：
+         胶囊内高 = 58 - 9*2 - 1*2 = 38px（原 46，上下各少 4px）
+         胶囊圆角 = 38/2 = 19px（原 23，已在 .tbi 处同步）
+       左右也多出 4px 留白（各 4px，共 8px）。
+       JS 侧 syncTabFloatVars() 用 getComputedStyle 读 paddingLeft/Right
+       反推可用栏宽（12-mine.js:518-524），所以宽度自适应无需改 JS。 */
+    height:58px;padding:8px;border:1px solid var(--fill-12);
+    border-radius:29px;background:var(--panel-a-99);
+    box-shadow:0 6px 22px rgba(0,0,0,.28);
+    /* b274：键盘收起时「从下方往上淡入」。
+       三个属性分工：
+         opacity     0 → 1     渐显
+         transform   下移 18px → 归位   从下方浮上来
+         visibility  visible    保证淡入期间可交互
+       为什么必须带 visibility：只用 opacity:0 隐藏时元素仍可点击/可聚焦，
+       键盘收起后底栏还没显形就能被误触。visibility 参与过渡时会「延迟到
+       过渡结束才切换」（见 transition 里的写法），正好实现「播完动画再真正隐藏」。
+       位移取 18px 而非整条 58px：整条高度滑入太夸张，18px 是「轻轻托上来」
+       的量级，与 220ms 配合观感最自然。 */
+    opacity:1;transform:translateY(0);
+    visibility:visible;
+    transition:opacity .22s cubic-bezier(.4,0,.2,1),
+               transform .22s cubic-bezier(.4,0,.2,1),
+               visibility 0s linear 0s;
+  }
+  /* 每项宽度由 JS 写进 --tb-w（第3步接入，每个 tab 用自己标签的实测宽度）。
+     未提供时用 44px 兜底，保证第1/2步不会因为变量缺失而塌成 0。 */
+  body.tab-float .tbi{
+    flex:0 0 auto;width:var(--tb-w,44px);padding:0;align-self:stretch;
+    /* 关键：横排。flat 是 column（图标在上文字在下），悬浮是 row（图标+文字并排） */
+    flex-direction:row;gap:0;justify-content:center;
+    border:none;overflow:hidden;background:transparent;
+    /* 端头半圆：胶囊高 40 → 圆角 20（b274，随 padding 8 同步）。
+       用固定值而非 50%：50% 在宽度动画过程中会算出椭圆，端头会变形。 */
+    border-radius:20px;
+    /* position:relative 供 ::before 绝对定位（b270） */
+    position:relative;
+    /* transition 里去掉 background-color：底色改由 .tbi::before 承载，
+       见下方 .tbi.on 的注释（渐变色无法用 background-color 过渡）。 */
+    transition:width .28s cubic-bezier(.4,0,.2,1), color .22s ease;
+  }
+  /* 选中胶囊的底色与光晕都由这个伪元素承载（b270）。
+     为什么不用 .tbi 自己的 background：
+       未选中是 transparent（纯色），选中是 linear-gradient（图像），
+       两者类型不同，CSS 规范明确不可插值 —— 直接写 background
+       会让底色「瞬间跳变」，而宽度却平滑扩张，观感割裂。
+     改法：渐变层常驻、只用 opacity 过渡（0 ↔ 1 可插值，必然平滑）。
+     z-index:-1 让它垫在图标与文字之下；父级 .tbi 的 overflow:hidden
+     会把伪元素裁进 20px 圆角内，端头不会溢出。 */
+  body.tab-float .tbi::before{
+    content:'';position:absolute;inset:0;
+    /* z-index 必须为 0（不能是 -1）：
+       ::before 的父级 .tbi 是 position:relative，但更上层 .tabbar
+       有不透明背景 var(--panel-a-99)。z-index:-1 会让伪元素
+       排到 .tabbar 背景**之后**，整个选中底色直接看不见。
+       用 0 让它成为一个正常层叠层，再靠 .tb-i / .tb-l 的 z-index:1
+       把图标和文字顶到它上面。 */
+    z-index:0;
+    border-radius:inherit;
+    background:linear-gradient(135deg,var(--brand),var(--brand2));
+    opacity:0;
+    transition:opacity .22s ease;
+  }
+  /* 选中项：撑成实心胶囊。
+     为什么胶囊底不跟全局透明度走：上面压着图标和文字，
+     若半透明会让滚动内容的颜色透上来影响可读性（文档第六节的结论）。
+
+     b270：底色由 --brand 纯色改为品牌渐变，并加一层外发光。
+     渐变方向与全站强调块一致（135deg，--brand → --brand2），
+     这样底部栏的选中项与分类页 .cat-tab.active、源管理 .sm-chip.on
+     等 42 处保持同一套视觉语言。
+     这里的光晕是有意保留的例外，理由不同于 b269 删掉的那处：
+       · 底部栏是 fixed 浮层，本身已有 box-shadow:0 6px 22px，
+         加一层同色发光能与浮层阴影自然衔接；
+       · 一处页面内只有一个 tab 处于选中态，不存在「多处发光互相干扰」；
+       · 而 b269 删的是「外观页 5 处高亮各带光晕」，性质不同。
+     光晕取 0 2px 10px -1px，比其他页面的通用值略小：底部栏贴近屏幕边缘，
+     过大向上溢出会盖住 .tabbar 自身的阴影，显得脏。 */
+  body.tab-float .tbi.on{
+    color:var(--on-brand);
+  }
+  /* 显隐由 opacity 控制（可插值，平滑）。
+     光晕也放在伪元素上：它跟着渐变一起淡入淡出，
+     若写在 .tbi 自身，取消选中时会从「有阴影」硬切到「无阴影」。
+     z-index:-1 的元素无法用 box-shadow 画出「浮起」效果（会被父级裁掉），
+     所以光晕用 filter:drop-shadow —— 它作用在伪元素自身的渲染结果上，
+     不受父级 overflow 裁剪影响。 */
+  body.tab-float .tbi.on::before{
+    opacity:1;
+    filter:drop-shadow(0 2px 6px var(--brand));
+  }
+  /* 图标：未选中居中；选中时随文字一起左移让位。
+     必须显式覆盖 base.css 的 .tb-i .ico{16.5px}，否则悬浮模式下
+     图标只有 16.5px，比 20px 的容器还小，看起来缩在角落。 */
+  body.tab-float .tbi .tb-i{
+    width:20px;height:20px;font-size:calc(19px * var(--fs-scale,1) * var(--fs-user,1));
+    flex:0 0 auto;color:inherit;transition:color .22s ease;
+  }
+  /* 图标与文字必须压在 ::before 渐变层之上（b270）。
+     ::before 现在是 z-index:0 的正常层，而它们默认是 auto(0)，
+     同在 0 层时「后来者绘制在上」虽然此刻能显示，
+     但依赖源码顺序很脆弱 —— 显式给 1 更稳。 */
+  body.tab-float .tbi .tb-i,
+  body.tab-float .tbi .tb-l{position:relative;z-index:1}
+  body.tab-float .tbi .tb-i .ico{
+    width:20px;height:20px;font-size:20px;
+    /* 只设 color，不碰 stroke/fill：
+       SVG 自身已带正确的 fill/stroke 组合（Lucide 是 fill:none+stroke，
+       Material/Phosphor 是 fill:currentColor+无 stroke），
+       在这里统一写 stroke+fill 会把描边图标填成实心块。 */
+    color:inherit;
+  }
+  /* 文字：宽度 0 → 标签实宽，外层 overflow:hidden 负责「由左至右露出」。
+     不能用 opacity 淡入 —— 那样文字会先整体显形再挤位置，
+     观感是「先冒字后挤位」（文档第四节的坑）。 */
+  /* 文字：宽 0 → 展开，外层 overflow 裁切实现「由左至右露出」。
+     字号 12px 比经典平铺的 10.5px 大：胶囊里的文字是唯一的展开信息，
+     太小会显得胶囊里空荡荡，撑不起参考图那种饱满感。 */
+  body.tab-float .tbi .tb-l{
+    max-width:0;opacity:0;overflow:hidden;white-space:nowrap;
+    font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));
+    line-height:1;font-weight:700;
+    transition:max-width .28s cubic-bezier(.4,0,.2,1),
+               opacity .18s ease .04s, margin-left .28s cubic-bezier(.4,0,.2,1);
+  }
+  /* 选中项文字的上限由 JS 按该标签的实测宽度写入 --tb-lw
+     （「源管理」3 字比「首页」2 字宽，写死一个值必然截断其中一个）。
+     没有 JS 给值时退回 90px 兜底。 */
+  body.tab-float .tbi.on .tb-l{
+    max-width:var(--tb-lw,90px);opacity:1;margin-left:6px;
+  }
+
+  /* 悬浮模式下底栏不再占布局（position:fixed），内容区预留改由 padding-bottom 承担。
+     算法：栏高 58 + 距底 14 + 顶部呼吸 12 = 84px。
+     b234：栏高 48→52，这里同步 74→78，否则最后一条内容会被栏压住 4px。
+     b271：栏高 52→58，这里同步 78→84（同样的道理：不同步就被压住 6px）。
+
+     b235：补齐三个原先遗漏的滚动容器 —— 只覆盖 page-body/cat-body/main
+     时，源管理、订阅、下载中心、本地详情的最后一项仍会被胶囊压住。
+
+     注意全部只用 padding-bottom 单独覆盖，不写 padding 简写：
+       · .src-body 原为 padding:2px sab+12px sab+14px sab+12px
+       · .dl-page  原为 padding:0 2px 10px
+       · dl-det>.detail 原为 padding:12px 12px 10px
+     用简写会把这些左右/顶部内边距一起冲掉，导致内容贴边。 */
+  body.tab-float .page-body,
+  body.tab-float .cat-body,
+  body.tab-float main#main,
+  /* src-body 必须带 #pageSrc/#pageLive：原规则是 '#pageSrc .src-body'，
+     特异性 (1,1,0) 高于 'body.tab-float .src-body' (0,2,1)，
+     不带 ID 的话这条 padding-bottom 会被完全覆盖（b238 修的就是这个）。 */
+  body.tab-float #pageSrc .src-body,
+  body.tab-float #pageLive .src-body,
+  body.tab-float .dl-page{
+    /* b309：本地详情页的 .detail 已从这条规则里移除。
+       它原本是为了「让内容避开悬浮胶囊」而预留 84px 底部内边距，
+       那时 .dl-foot(全选/删除) 还挂在 .detail 内部，需要一起让位。
+       b302 把 .dl-foot 移到了 .detail 外面（变成 #mineBody 的兄弟节点），
+       让位改由 body.tab-float #mineBody.dl-det 统一承担（见该规则）。
+       两条同时生效 = 84 + 84 = 168px 预留，
+       表现为「剧集列表底部到全选/删除之间空出一大片」，
+       而悬浮模式下比平铺模式多空出整整 84dp。 */
+    /* b272：预留随键盘「连续收缩」，不再用 kb-pre/kb-open 布尔切换。
+       旧写法是两组规则：无键盘 84px、有键盘 14px。键盘弹出的第一帧
+       预留就从 84 跳到 14（少 70px），而键盘此时刚开始升起、占位还接近 0，
+       于是「内容底部总占位」瞬间少 69px —— 输入框先下坠再被顶起，抖一下。
+
+       改成 max(14px, 84px - 键盘高度)：
+         kb=0    → max(14, 84) = 84   总占位 84
+         kb=35   → max(14, 49) = 49   总占位 49+35 = 84  ← 恒定
+         kb=70   → max(14, 14) = 14   总占位 14+70 = 84  ← 交接点
+         kb=300  → max(14,-216)= 14   总占位 14+300 = 314
+       交互期间总占位恒为 84，超过 70px 后由键盘自身占位接管，全程单调不减。
+
+       下界取 14px 而不是 0：键盘态仍需 14px 基础留白（与 --sab 一起），
+       这是原有设计，保留。 */
+    padding-bottom:calc(var(--sab,env(safe-area-inset-bottom))
+                        + max(14px, 84px - var(--kb-shift, 0px)));
+  }
+  /* 我的页底部固定区（免责声明/关于/版本号）也必须让位（b239）。
+     为什么它单独需要：.mine-set 不在 .page-body 内部，而是 section 的
+     独立 flex 子项（margin-top:auto 贴底），所以上面那条 .page-body 的
+     padding-bottom 完全管不到它。
+     经典平铺时 .tabbar 是 flex 子项占着文档流，它天然落在栏上方；
+     悬浮模式下 .tabbar 变 fixed 脱离文档流，它就贴到屏幕最底被胶囊盖住。
+     数值与 .page-body 的预留一致：栏高 58 + 距底 14 + 呼吸 12 = 84px。 */
+  body.tab-float .mine-set{
+    /* b272：与上面 .page-body 用同一套连续收缩公式，见该处注释。 */
+    padding-bottom:calc(8px + env(safe-area-inset-bottom,0px)
+                        + max(14px, 84px - var(--kb-shift, 0px)));
+  }
+
+  /* 键盘弹起时底栏淡出/下移隐藏（b274 由 display:none 改为过渡）。
+     为什么不能继续用 display:none：display 不参与过渡（not animatable），
+     一改就瞬间消失，做出不来淡出效果。
+     改用 opacity:0 + translateY(18px) + visibility:hidden 实现真正隐藏：
+       · opacity/transform 负责动画；
+       · visibility:hidden 保证隐藏后既不可见也不可点击
+         （只设 opacity:0 的元素仍会拦截点击）。
+
+     kb-pre 与 kb-open 的时长不同，这是有意的：
+       kb-open  已量到键盘占位，底栏早被键盘盖住，用 160ms 正常淡出即可；
+       kb-pre   是 focusin 预藏，此刻键盘刚开始升、底栏还完全可见，
+                拖长会看到「它一边被顶起一边变淡」，所以压到 60ms 近似瞬切。 */
+  body.tab-float.kb-open .tabbar{
+    opacity:0;transform:translateY(18px);visibility:hidden;
+    transition-duration:.16s,.16s,0s;
+    transition-delay:0s,0s,.16s;      /* visibility 等动画播完再切 */
+  }
+  body.tab-float.kb-pre .tabbar{
+    opacity:0;transform:translateY(18px);visibility:hidden;
+    transition-duration:.06s,.06s,0s;
+    transition-delay:0s,0s,.06s;
+  }
+  /* 播放器全屏时藏起悬浮胶囊（b238）。
+     为什么只有悬浮模式需要这条：经典平铺的 .tabbar 是 flex 子项（不脱离文档流），
+     播放器 .player 是 position:fixed + z-index:50 的全屏层，天然盖住它；
+     而悬浮胶囊自身是 position:fixed + z-index:60，层级比播放器高一档，
+     于是浮在播放画面上（图上就是这个现象）。
+
+     为什么用 body.player-open 而不是兄弟选择器：
+     .tabbar(259行) 在 .player(278行) 之前，'~' 只能向后选，匹配不到；
+     而 'body:has(.player.show) .tabbar' 需要 Chrome 105+，
+     本项目 minSdk 26，旧机 WebView 可能不满足。改用 JS 挂类最稳。 */
+  /* 播放器全屏：这里保留硬切（display:none），不加过渡。
+     理由：播放器是整层覆盖的瞬切场景，底栏做淡出反而多出 200ms 的
+     「栏体还浮在正在变黑的画面上」的观感残留。 */
+  body.tab-float.player-open .tabbar{
+    display:none;
+    transition:none;
+  }
+
+  .tbi.on{color:var(--brand)}
+  .tbi:active{opacity:.7}
+  /* 通用弹窗（用户协议 / 关于） */
+  /* b279：弹窗「出现」动画（关闭瞬间消失，不做动画 —— 按用户要求）。
+     用 animation 而不是 transition：
+       transition 需要「起始态 → 结束态」两个可计算的值，而元素从
+       display:none 变为渲染时起始值从未被计算过，过渡不会触发；
+       animation 则在元素首次渲染时自动播放，正好匹配「display 由 none 变 flex」。
+     所以这里可以保留 display:none/flex 的原始写法，结构更简单：
+       · 关闭后 display:none，彻底不占位、不拦截点击（无需 pointer-events 兜底）
+       · 打开时浏览器重新渲染 → animation 自动跑一遍
+     动画选「遮罩淡入 + 面板轻微放大」：scale .94 → 1，从中心浮出。
+     起始取 .94 而非 0：从 0 放大显得廉价，.94 是克制的呼吸感。 */
+  .dlg-mask{position:fixed;inset:0;z-index:1200;display:none;align-items:center;justify-content:center;
+    padding:20px;background:var(--overlay-62)}
+  .dlg-mask.show{display:flex;animation:rmDialogMaskIn .2s ease-out both}
+  .dlg-mask.show .dlg{animation:rmDialogPanelIn .22s cubic-bezier(.4,0,.2,1) both}
+  .dlg{width:100%;max-width:430px;max-height:80vh;display:flex;flex-direction:column;overflow:hidden;
+    background:var(--panel2);border:1px solid var(--line);border-radius:16px}
+  .dlg-h{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:13px 15px;border-bottom:1px solid var(--line)}
+  .dlg-h .t{flex:1;font-size:calc(15px * var(--fs-scale,1) * var(--fs-user,1));font-weight:700}
+  .dlg-x{width:30px;height:30px;flex:0 0 auto;border-radius:9px;border:1px solid var(--line);
+    background:var(--fill-06);color:var(--sub);font-family:inherit;
+    font-size:calc(15px * var(--fs-scale,1) * var(--fs-user,1));
+    display:inline-flex;align-items:center;justify-content:center}
+  /* 弹窗底部按钮区（b51）：供「不同意 / 同意 / 不再提示」等选择型弹窗使用。
+     布局：左侧按钮组贴左，.sp 撑开剩余宽度，右侧按钮组（多个相邻）贴右。
+     默认非 modal：点遮罩 / ✕ 仍可关闭；modal（启动免责协议）时强制按钮选择。 */
+  .dlg-f{flex:0 0 auto;display:flex;align-items:center;gap:8px;
+    padding:10px 13px calc(var(--sab,env(safe-area-inset-bottom)) + 12px);border-top:1px solid var(--line)}
+  .dlg-f .sp{flex:1 1 auto}
+  .dlg-f .lgrp,.dlg-f .rgrp{display:flex;align-items:center;gap:8px}
+  .dlg-f .dbtn{border:1px solid var(--line);background:var(--fill-07);color:var(--text);
+    font-family:inherit;font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;line-height:1.2;
+    padding:9px 14px;border-radius:10px;white-space:nowrap}
+  .dlg-f .dbtn:active{opacity:.75}
+  .dlg-f .dbtn.pri{background:linear-gradient(135deg,var(--brand),var(--brand2));
+    border-color:transparent;color:var(--on-brand)}
+  /* 危险动作（b265）：删除确认里的「删除」。
+     用实心红而不是描边红 —— 这是整个流程最后一步，
+     用户已经看过确认文案，此处需要「一眼认出这是破坏性操作」的分量。
+     描边红在深色底上不够醒目，实心才压得住。 */
+  .dlg-f .dbtn.danger{background:var(--danger-mid);border-color:transparent;color:#fff}
+  .dlg-f .dbtn.danger:active{opacity:.8}
+  /* 弹窗底部操作区（源测试：重新测试 / 复制结果） */
+  .dlg-acts{display:flex;gap:9px;margin-top:15px}
+  .dlg-acts button{flex:1;height:38px;border-radius:10px;border:1px solid var(--fill-12);
+    background:var(--fill-08);color:var(--txt-mid);font-family:inherit;
+    font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  .dlg-acts button.pri{background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent;color:var(--accent-solid-text);font-weight:600}
+  .dlg-b{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 15px;
+    font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));line-height:1.9;color:var(--c-CFD6E2);
+    white-space:pre-wrap;word-break:break-word;user-select:text;-webkit-user-select:text}
+  .dlg-b h4{margin:16px 0 6px;font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));color:var(--text)}
+  .dlg-b .kv{display:flex;gap:10px;padding:8px 0;border-bottom:1px dashed var(--fill-08)}
+  .dlg-b .kv .k{flex:0 0 92px;color:var(--sub)}
+  .dlg-b .kv .v{flex:1;min-width:0;word-break:break-word}
+  .dlg-b ul{margin:6px 0 0;padding-left:18px}
+  .dlg-b li{margin:5px 0}
+  .dlg-b .osub{margin-top:8px;font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub);line-height:1.85}
+  /* ---- 「配置规则」文档弹窗（b98）：Markdown 渲染容器 ----
+     .dlg-b 默认 white-space:pre-wrap，那会把块级标签之间的换行放大成空行，故这里复位为 normal。 */
+  .md-doc{white-space:normal;font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));line-height:1.85;color:var(--c-CFD6E2)}
+  .md-doc h1,.md-doc h2,.md-doc h3,.md-doc h4,.md-doc h5,.md-doc h6{
+    margin:18px 0 8px;color:var(--text);line-height:1.45;font-weight:700}
+  .md-doc h1{font-size:calc(16px * var(--fs-scale,1) * var(--fs-user,1));margin-top:2px;text-align:center}
+  .md-doc h2{font-size:calc(14.5px * var(--fs-scale,1) * var(--fs-user,1));padding-bottom:5px;
+    border-bottom:1px solid var(--fill-10)}
+  .md-doc h3{font-size:calc(13.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  .md-doc h4,.md-doc h5,.md-doc h6{font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1))}
+  .md-doc p{margin:7px 0}
+  .md-doc ul,.md-doc ol{margin:7px 0;padding-left:20px}
+  .md-doc li{margin:3px 0}
+  .md-doc code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em;
+    background:var(--fill-09);border:1px solid var(--fill-08);border-radius:5px;
+    padding:1px 4px;white-space:pre-wrap;word-break:break-all}
+  /* 代码块横向滚动：文档里的规则示例有长行，不要让它撑破弹窗 */
+  .md-doc pre.md-code{margin:9px 0;padding:10px 11px;border-radius:10px;overflow-x:auto;
+    background:rgba(0,0,0,.34);border:1px solid var(--fill-10)}
+  .md-doc pre.md-code code{background:none;border:0;padding:0;
+    font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));line-height:1.6;white-space:pre}
+  .md-doc blockquote{margin:9px 0;padding:8px 11px;border-left:3px solid rgba(90,200,250,.55);
+    background:rgba(90,200,250,.08);border-radius:0 9px 9px 0;color:var(--txt-mid)}
+  .md-doc blockquote p{margin:4px 0}
+  .md-doc hr{border:0;border-top:1px solid var(--fill-12);margin:14px 0}
+  .md-doc .md-tw{overflow-x:auto;margin:9px 0;-webkit-overflow-scrolling:touch}
+  .md-doc table{border-collapse:collapse;font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));min-width:100%}
+  .md-doc th,.md-doc td{border:1px solid var(--fill-12);padding:5px 8px;
+    text-align:left;vertical-align:top}
+  .md-doc th{background:var(--fill-08);color:var(--text);font-weight:600;white-space:nowrap}
+  .md-doc td{line-height:1.65}
+  .md-doc .md-a{color:var(--link-soft);text-decoration:underline}
+  /* 目录跳转后短暂高亮，让用户看清落点 */
+  .md-doc .md-flash{background:rgba(111,200,245,.16);border-radius:6px;
+    transition:background .25s ease}
+  /* ---- 配置规则文档：搜索（吸顶）----
+     文档 1151 行，靠目录翻找效率低。搜索栏 + 结果面板包在同一个吸顶容器里，
+     用负边距抵消 .dlg-b 的 padding，滚动时贴住弹窗顶部不留缝。 */
+  .md-sw{position:sticky;top:0;z-index:6;margin:-14px -15px 10px;
+    background:var(--panel2);border-bottom:1px solid var(--line);
+    white-space:normal}
+  .md-search{display:flex;align-items:center;gap:8px;padding:10px 15px 8px}
+  .md-search input{flex:1;min-width:0;height:34px;padding:0 11px;border-radius:9px;
+    border:1px solid var(--line);background:var(--overlay-28);color:var(--text);
+    font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));outline:none;white-space:normal}
+  .md-search input::placeholder{color:var(--sub)}
+  .md-search input:focus{border-color:rgba(111,200,245,.6)}
+  /* 关掉 WebView 给 type=search 自带的清除按钮，否则和自定义 ✕ 并排出现两个 */
+  .md-search input::-webkit-search-cancel-button,
+  .md-search input::-webkit-search-decoration{-webkit-appearance:none;appearance:none}
+  .md-search .md-x{flex:0 0 auto;width:30px;height:30px;border-radius:9px;border:1px solid var(--line);
+    background:var(--fill-07);color:var(--sub);font-size:13px;line-height:1;display:none}
+  .md-sw.has-val .md-x{display:block}
+  /* 结果面板：自带滚动，限高避免遮住整页正文 */
+  .md-res{padding:0 15px 4px;max-height:42vh;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    white-space:normal}
+  .md-res:empty{display:none}
+  .md-res .md-hit{display:block;width:100%;text-align:left;padding:8px 10px;margin:4px 0;
+    border-radius:9px;border:1px solid var(--fill-08);background:var(--fill-04);
+    color:var(--c-CFD6E2);font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));line-height:1.6;white-space:normal}
+  .md-res .md-hit:active{opacity:.8}
+  .md-res .md-hit .md-hit-h{display:block;color:var(--sub);font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));
+    margin-bottom:2px;word-break:break-all}
+  .md-res .md-hit .md-hit-s{display:block;word-break:break-word}
+  .md-res .md-hit b{color:var(--link-soft);font-weight:600}
+  .md-res .md-empty{padding:8px 2px 10px;color:var(--sub);
+    font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1))}
+  /* 正文命中高亮 */
+  .md-doc mark.md-mark{background:rgba(255,196,0,.34);color:inherit;border-radius:3px;padding:0 1px}
+  /* 调试弹窗 */
+  .dbg-hint{margin:0 0 12px;padding:9px 11px;border-radius:10px;background:rgba(255,196,0,.12);
+    border:1px solid rgba(255,196,0,.32);color:var(--warn);font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));line-height:1.7;white-space:normal}
+  .dbg-kv{white-space:normal;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .dbg-row{display:flex;gap:10px;padding:7px 11px;border-bottom:1px solid var(--fill-06);align-items:flex-start}
+  .dbg-row:last-child{border-bottom:none}
+  .dbg-k{flex:0 0 84px;color:var(--sub);font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));word-break:break-all}
+  .dbg-v{flex:1;min-width:0;font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-mid);word-break:break-all;white-space:pre-wrap}
+  .dbg-sel{user-select:text;-webkit-user-select:text}
+  /* 原始 JSON 标题行：左标题 + 右复制按钮（b252）。
+     用 flex 而不是给按钮 absolute：标题文字长度会变（「原始 JSON 共 N 字符」），
+     absolute 需要预留固定右侧空间，标题一长就压到按钮上。 */
+  .dbg-jsonhead{display:flex;align-items:center;justify-content:space-between;gap:10px;
+    margin:16px 0 6px}
+  /* 抵消 .dlg-b h4 自带的 margin：它原本靠上下外边距和相邻块拉开距离，
+     放进 flex 行后上边距会把整行往下顶、且与按钮的垂直居中错位。 */
+  .dbg-jsonhead h4{margin:0}
+  .dbg-copybtn{flex:0 0 auto;height:26px;padding:0 12px;border-radius:8px;
+    border:1px solid var(--line);background:var(--panel2);color:var(--sub);
+    font-family:inherit;font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));
+    font-weight:600;cursor:pointer;transition:opacity .15s}
+  .dbg-copybtn:active{opacity:.66}
+  .dbg-pre{white-space:pre-wrap;word-break:break-all;background:var(--overlay-28);border:1px solid var(--line);
+    border-radius:10px;padding:10px 11px;font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));line-height:1.6;color:var(--txt-mid);margin:0}
+  /* ============ 下载缓存中心（b61） ============ */
+  /* 详情页选集标题行：左标题 + 右「缓存」入口（标题自带 margin，此处只做水平排布） */
+  .ep-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  /* b231：缓存按钮改纯图标，宽度收紧成正方（原 padding 是为「缓存」二字留的） */
+  .ep-dl{height:30px;min-width:30px;padding:0 8px;border-radius:9px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--text);font-family:inherit;flex:0 0 auto;
+    font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;white-space:nowrap;
+    display:inline-flex;align-items:center;justify-content:center;gap:4px}
+  .ep-dl .ico{width:12px;height:12px}
+  .ep-dl:active{opacity:.75}
+  /* 我的页菜单里的下载数量徽标 */
+  .ditem .dl-badge{margin-left:auto;font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));
+    color:var(--brand);font-weight:700}
+  /* 双 tab 切换条 */
+  .dl-tabs{display:flex;padding:3px;border:1px solid var(--line);border-radius:12px;
+    background:var(--panel2);margin:0 0 10px}
+  .dl-tabs button{flex:1;height:34px;border:none;border-radius:9px;background:transparent;
+    color:var(--sub);font-family:inherit;font-weight:700;
+    font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));transition:background .16s,color .16s}
+  .dl-tabs button.on{background:linear-gradient(135deg,var(--brand),var(--brand2));color:var(--on-brand)}
+  .dl-tabs button .n{margin-left:3px;opacity:.85}
+  /* 两页横向排布，用 translateX 滑动切换；高度由外层 flex 撑满，纵向滚动交给各页自身，
+     这样列表高度固定，卡片超出时在列表内部上下滑动，顶栏与 tab 始终留在原处 */
+  .dl-swipe{overflow:hidden;touch-action:pan-y;flex:1 1 auto;min-height:0;display:flex}
+  /* b66：.dl-pages 是 .dl-swipe（flex 容器）的 flex item，flex-shrink 默认为 1，
+     width:200% 会被压缩回父宽 100% → 两个 .dl-page 各只剩半屏，「已下载」列表只铺
+     半个屏幕、右半屏还能看到「下载中」页的内容。这里显式 flex:0 0 200%
+     （basis 200% + 不许收缩），两页各占满一屏，translateX 百分比语义保持 50% = 一屏。 */
+  .dl-pages{display:flex;flex:0 0 200%;width:200%;transition:transform .22s ease-out;
+    will-change:transform}
+  .dl-swipe.dragging .dl-pages{transition:none}
+  .dl-page{flex:0 0 50%;width:50%;padding:0 2px 10px;min-height:0;overflow-y:auto;
+    -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+    display:flex;flex-direction:column;gap:8px}
+  /* 下载中心整页：头部/tab/底部条固定，只有中间列表区滚动 */
+  /* b65：.page-body 默认左右各有 12px 内边距（其它页面需要），下载页的列表若沿用
+     就会比屏幕窄 24px，看起来像被塞进一个固定宽度的小框里。这里把下载页的水平
+     内边距收到 0，让列表卡片铺满屏幕宽度；顶栏 / tab / 底部条再各自补回 12px，
+     保证有内容的控件不贴边。 */
+  #mineBody.dl-mode{display:flex;flex-direction:column;overflow:hidden;
+    padding-left:0;padding-right:0}
+  #mineBody.dl-mode > .subhead{padding:0 12px;margin:0 0 8px}
+  #mineBody.dl-mode > .dl-tabs{margin:0 12px 10px}
+  #mineBody.dl-mode > .dl-foot{padding-left:12px;padding-right:12px}
+  /* 列表区本身铺满屏幕：卡片左右留白与顶栏 / tab / 底部条对齐，
+     不再紧贴屏幕边缘（b70：原 4px 看起来像被屏幕边框切掉） */
+  #mineBody.dl-mode .dl-swipe{width:100%}
+  #mineBody.dl-mode .dl-page{padding:0 12px 10px}
+  /* 底部操作条：全部暂停 / 全部开始（编辑态原位换成 全选 / 全部删除） */
+  .dl-foot{display:flex;gap:8px;flex:0 0 auto;padding:8px 0 calc(var(--sab,env(safe-area-inset-bottom)) + 8px);
+    border-top:1px solid var(--line)}
+  .dl-foot button{flex:1;height:38px;border-radius:11px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--text);font-family:inherit;font-weight:700;
+    font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  .dl-foot button:active{opacity:.75}
+  .dl-foot button.pri{background:linear-gradient(135deg,var(--brand),var(--brand2));
+    color:var(--on-brand);border-color:transparent}
+  .dl-foot button.danger{background:rgba(255,107,107,.14);color:var(--danger);
+    border-color:rgba(255,107,107,.35)}
+  .dl-foot button[disabled]{opacity:.45}
+  /* hidden 属性对 display:flex 无效，必须显式盖掉，否则没有操作时也会留一条空栏 */
+  .dl-foot[hidden]{display:none}
+  /* 顶栏右侧按钮（编辑 / 完成）：下载缓存页在 .subhead，本地详情页在 .backline */
+  .subhead .dl-edit,.backline .dl-edit{height:30px;flex:0 0 auto;padding:0 12px;border-radius:9px;
+    border:1px solid var(--line);background:var(--panel2);color:var(--text);
+    font-family:inherit;font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;white-space:nowrap}
+  .subhead .dl-edit.on,.backline .dl-edit.on{background:linear-gradient(135deg,var(--brand),var(--brand2));
+    color:var(--on-brand);border-color:transparent}
+  .subhead .dl-edit[hidden],.backline .dl-edit[hidden]{display:none}
+  /* b76 恢复条目提示：索引重建后抢救回来的缓存，影视信息可能不完整 —— 说清楚原因，
+     别让用户以为是「下载出错」。数据本身可播，提示只做解释不做拦截。 */
+  .dlnote{margin:0 14px 10px;padding:9px 12px;border-radius:11px;
+    background:rgba(255,169,64,.12);border:1px solid rgba(255,169,64,.42);
+    color:var(--warn-soft);font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));line-height:1.55}
+  .dlnote b{color:var(--warn-soft);font-weight:700}
+  .epbtn .rec{display:inline-block;margin-left:5px;padding:0 5px;border-radius:6px;
+    background:rgba(255,169,64,.18);color:var(--warn-soft);font-size:calc(10px * var(--fs-scale,1) * var(--fs-user,1));
+    font-weight:600;vertical-align:1px}
+  .hmeta .rec{color:var(--warn-soft);font-weight:600}
+  /* b69 本地详情页编辑态：剧集按钮变可勾选（勾选框 + 选中高亮），点一下只切选中不播放 */
+  .epbtn.ed{display:flex;align-items:center;justify-content:center;gap:6px;padding:0 4px}
+  .epbtn .dlck{width:18px;height:18px;flex:0 0 auto;border-radius:50%;border:1.5px solid var(--line);
+    display:flex;align-items:center;justify-content:center;color:var(--on-brand);background:var(--panel)}
+  .epbtn .dlck.on{background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent}
+  .epbtn .dlck svg{width:11px;height:11px;fill:currentColor;display:none}
+  .epbtn .dlck.on svg{display:block}
+  .epbtn.sel,.epbtn.sel:active{background:rgba(76,140,255,.14);border-color:rgba(76,140,255,.42);
+    color:var(--text)}
+  /* 上次播放的那一集（b88）：品牌色描边 + 左上角小圆点，和「编辑选中」的蓝框区分开。
+     放在 .sel 之后，编辑态选中时以选中样式为准（.epbtn.sel 规则更靠后且同权重，
+     这里用 .epbtn.last:not(.sel) 明确让位，避免两个高亮打架）。 */
+  .epbtn.last:not(.sel){border-color:var(--brand);color:var(--brand);font-weight:700;
+    background:rgba(76,140,255,.10);position:relative}
+  .epbtn.last:not(.sel)::after{content:'';position:absolute;top:5px;right:5px;width:5px;height:5px;
+    border-radius:50%;background:var(--brand)}
+  .epbtn.last:not(.sel):active{background:var(--brand);color:var(--on-brand)}
+  /* 详情页底部操作条：详情页不是 dl-mode flex 骨架，自己补上左右留白 */
+  #mineBody:not(.dl-mode) > .dl-foot{padding-left:12px;padding-right:12px;margin-top:10px}
+  /* ===== b75 本地详情页骨架 =====
+     需求：编辑态下的「全选 / 全部删除」必须钉在屏幕底部。
+     以前 .dl-foot 是内容流的最后一个节点，剧集一多就得把列表滚到底才看得到，
+     滚到中间时它会停在视口外（看起来像按钮消失了）。
+     做法：mineBody 变成纵向 flex，只让 .detail 内部滚动，操作条留在底部。
+     .page-body 自带的 12px 左右内边距在这里拆给 .detail 与 .dl-foot 各自承担，
+     否则底栏会缩进 24px、和上面的内容对不齐。 */
+  #mineBody.dl-det{display:flex;flex-direction:column;overflow:hidden;
+    padding-left:0;padding-right:0;padding-bottom:0}
+  /* ===== b307 详情页：剧集列表独立滚动，页面本身不滚 =====
+     覆盖影视详情 / 排行详情 / 本地下载详情三处，它们的骨架一致：
+       .detail > [backline, dhead, srcline, ...固定内容] + .epsec > .epgrid
+     要求：上方的封面、线路、标题常驻可见，只有剧集网格滚动。
+     为什么不直接把 .epgrid 设 overflow-y:auto：
+       它的高度由内容撑开（父级也是 auto 高度），滚动条永远不会出现；
+       必须让整条高度链（#main → .detail → .epsec → .epgrid）都是
+       「有确定高度 + flex:1 1 0」才能成立。
+     为什么 basis 写 0 而不是 auto：
+       auto 会先按内容尺寸算基准，嵌套 overflow 容器时这个尺寸不可靠，
+       实测会让 .epgrid 只拿到一部分高度、剩余空间空着而内容被裁。 */
+  main.detail-open{
+    display:flex;flex-direction:column;
+    /* 关键：详情页整体不滚动。滚动交给内部的 .epgrid。 */
+    overflow:hidden;
+  }
+  main.detail-open > .detail{
+    flex:1 1 0;min-height:0;
+    display:flex;flex-direction:column;overflow:hidden;
+    /* .detail 原本是 gap:12px 的内容流，改成 flex 后间距依然由 gap 维持 */
+  }
+  /* 线路区 / 返回行 / 封面信息：高度自适应，不参与拉伸 */
+  main.detail-open > .detail > .backline,
+  main.detail-open > .detail > .dhead,
+  main.detail-open > .detail > .srcline,
+  main.detail-open > .detail > .sec-title,
+  main.detail-open > .detail > .dlnote,
+  main.detail-open > .detail > .empty{flex:0 0 auto}
+  /* 剧集区：吃掉剩余高度，内部网格滚动 */
+  main.detail-open .epsec{
+    flex:1 1 0;min-height:0;
+    display:flex;flex-direction:column;overflow:hidden;
+    /* b310：补回标题栏与剧集网格之间的间距。
+       b307 把选集区收进 .epsec 后，它成了一个独立的 flex 容器 ——
+       而 .detail 的 gap:12px 只作用于 .detail 的「直接子元素」，
+       管不到 .epsec 内部。于是「选集（共 N 集）」标题行与下方按钮之间
+       只剩 .sec-title 自带的 margin:2px，缓存图标按钮甚至压到网格上。
+       用 gap 而不是给 .ep-head 加 margin：.epsec 的两个子元素
+       （.ep-head / .sec-title 与 .epgrid）都需要这段间距，gap 一次覆盖。 */
+    gap:10px;
+  }
+  main.detail-open .epsec > .ep-head,
+  main.detail-open .epsec > .sec-title{flex:0 0 auto}
+  main.detail-open .epsec > .epgrid{
+    flex:1 1 0;min-height:0;overflow-y:auto;
+    -webkit-overflow-scrolling:touch;
+    /* Grid 的行必须按内容高度排，否则会被 stretch 拉高、行间距巨大 */
+    align-content:start;
+    padding-bottom:12px;
+  }
+
+  /* b302：.detail 改为「不滚动」的纵向 flex 容器。
+     原来它自己 overflow-y:auto，导致封面/线路/标题都跟着剧集一起滚 ——
+     剧集多时想切线路得先滚回顶部。
+     现在拆成两块：上方信息（backline/dhead/线路/提示）高度自适应不滚，
+     .epsec 吃掉剩余高度并在内部滚动。 */
+  #mineBody.dl-det > .detail{flex:1 1 0;min-height:0;
+    display:flex;flex-direction:column;overflow:hidden;
+    padding:12px 12px 10px}
+  /* 剧集区：占满剩余高度，只有它滚 */
+  #mineBody.dl-det .epsec{flex:1 1 0;min-height:0;
+    display:flex;flex-direction:column;overflow:hidden;
+    /* b310：同 main.detail-open .epsec —— 标题与网格之间需要间距，
+       原因见该处注释（.detail 的 gap 管不到 .epsec 内部） */
+    gap:10px}
+  #mineBody.dl-det .epsec > .sec-title{flex:0 0 auto}
+  /* b305：flex-basis 必须是 0，不能是 auto。
+     flex:1 1 auto 会先按「内容高度」定基准，再把剩余空间加上去 ——
+     grid 的内容高度在 overflow 容器里算不准，结果 .epgrid 只拿到了
+     内容那么大的一点高度（实测截断在 y≈1142），而 .epsec 还剩 82dp 空白。
+     改成 flex:1 1 0（等价于 flex:1），基准为 0，剩余空间全部给它，
+     才能真正撑满 .epsec。这与 player.css 里 .dgrid 的写法一致。 */
+  #mineBody.dl-det .epsec > .epgrid{flex:1 1 0;min-height:0;overflow-y:auto;
+    -webkit-overflow-scrolling:touch;
+    /* 关键：align-content:start。
+       我上一版加了 flex:1 1 auto 让网格撑满剩余高度，而 CSS Grid 的
+       align-content 默认值是 stretch —— 它会把这些「行」均匀拉高去填满容器，
+       表现为行与行之间出现巨大的空白（截图里每行之间空出 60px+）。
+       网格行高应由内容决定，所以显式改成 start：
+       行按自身高度紧凑排列在顶部，剩余空间留在下方，gap 恢复为 8px。 */
+    align-content:start;
+    /* b308：底部留白 12px → 4px（用户要求「剧集列表高度加大一点点」）。
+       注意这条的效果边界：.epgrid 的高度由 flex:1 从上方剩余空间算得，
+       padding-bottom 是滚动内容的一部分，**减小它不会让容器本身变高**。
+       实际效果是：滚动内容总高少 8px、底部空白收窄，
+       一批刚好差一点放不下的剧集会因此不必滚动就能看全，
+       而且最后一行离底边更近，视觉上列表显得更满。
+       底线不能低于 4px：再小的话编辑态下最后一行卡片的圆角会贴到
+       overflow 边界上被平切（b304 就是从这个现象来的）。 */
+    padding-bottom:4px}
+  /* 剧集很少时不撑满、也不出现滚动条：用 content 高度参与布局，
+     让 .epsec 自然收缩（flex:1 在有剩余空间时才伸展）。
+     通过 :has 判断不需要，直接把 epgrid 的 min-height 交给内容即可 —— 
+     flex-basis:auto + min-height:0 已经能满足「少则贴内容、多则滚动」。 */
+  #mineBody.dl-det > .dl-foot{padding-left:12px;padding-right:12px;margin-top:0}
+
+  /* b304：为悬浮 tab 栏让位 —— 但必须加在 #mineBody 上，不能加在 .dl-foot 上。
+     我上一版把 84px 的预留写进了 .dl-foot 的 padding-bottom，结果：
+       · 底栏高度从 54px 涨到 138px（多出的 84px 是按钮下方的空白）；
+       · #mineBody 是 flex column，.detail 是 flex:1 —— 底栏变高就直接
+         挤压 .detail，进而挤压 .epsec 的可滚动高度；
+       · 网格内容高度固定（20 集 5 行 = 226px），空间被压到不足时
+         最后一行溢出容器边界，圆角被裁掉一截。
+     正确做法：把预留加在 #mineBody 自己身上。它整体上移，
+     .detail 与 .dl-foot 都在这 84px 之上，互不挤压。 */
+  body.tab-float #mineBody.dl-det{
+    padding-bottom:calc(max(14px, 84px - var(--kb-shift, 0px)))}
+  /* 平铺模式 .tabbar 占文档流，不需要额外预留 */
+  body:not(.tab-float) #mineBody.dl-det{padding-bottom:0}
+  /* 本地详情页线路切换条（同作品的缓存按下载线路分类，b75） */
+  .dlline{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;
+    -webkit-overflow-scrolling:touch}
+  .dlline button{flex:0 0 auto;height:30px;padding:0 12px;border-radius:9px;
+    border:1px solid var(--line);background:var(--panel2);color:var(--text);
+    font-family:inherit;font-weight:600;font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));
+    white-space:nowrap;display:flex;align-items:center;gap:6px}
+  .dlline button.active{background:linear-gradient(135deg,var(--brand),var(--brand2));
+    color:var(--on-brand);border-color:transparent}
+  .dlline button .n{opacity:.72;font-weight:700;font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1))}
+  /* 下载页浮层提示（b75）：合并 / 修复 / 暂停这类操作的结果以前写进影视首页的
+     #status，而「我的 → 下载缓存」在当前页，那条状态条既不可见、还会被守卫拦掉，
+     表现为「点了按钮毫无反应」。这里用固定定位的浮层，画在视口底部，
+     不参与任何滚动容器，任何页面上都能看到。 */
+  /* 浮层提示条（下载页 / 播放器共用）。
+     原实现 color 恒为 --on-brand(白)、background 却跟随主题，
+     浅色主题下变成「白底白字」完全看不清。默认改为跟随主题的前景色。 */
+  .dln{position:fixed;left:50%;bottom:calc(76px + var(--sab,env(safe-area-inset-bottom)));
+    transform:translate(-50%,10px);max-width:78vw;padding:9px 14px;border-radius:11px;
+    background:var(--panel-a-95);color:var(--text);line-height:1.4;text-align:center;
+    font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));opacity:0;pointer-events:none;z-index:900;
+    transition:opacity .18s ease,transform .18s ease}
+  .dln.show{opacity:1;transform:translate(-50%,0)}
+  .dln.err{background:rgba(206,64,64,.96);color:#fff}
+  /* 播放器内：提示条叠在视频画面之上，必须固定成深底白字，
+     否则浅色主题下白底会盖住画面、且在暗色影片上极突兀。 */
+  .player.show ~ .dln{background:rgba(18,22,30,.94);color:#F2F5FA}
+  .player.show ~ .dln.err{background:rgba(206,64,64,.96);color:#fff}
+  /* 图标按钮（播放 / 删除）：方形圆角，比文字按钮更省横向空间 */
+  .hitem .hbtn.ico{width:32px;height:32px;padding:0;border-radius:10px;
+    display:flex;align-items:center;justify-content:center}
+  .hitem .hbtn.ico svg{width:12px;height:12px;display:block;fill:currentColor}
+  /* 编辑模式的勾选圈 */
+  .hitem .dlck{width:20px;height:20px;flex:0 0 auto;align-self:center;border-radius:50%;
+    border:1.5px solid var(--line);color:var(--on-brand);display:flex;align-items:center;justify-content:center}
+  .hitem .dlck.on{background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent}
+  .hitem .dlck svg{width:12px;height:12px;fill:currentColor;display:none}
+  .hitem .dlck.on svg{display:block}
+  .hitem.sel{background:rgba(76,140,255,.14);outline:1px solid rgba(76,140,255,.42)}
+  /* 合集卡：集数徽标 + 右侧箭头 */
+  .hitem .hcnt{margin-left:6px;padding:1px 6px;border-radius:6px;vertical-align:middle;
+    font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:700;color:var(--brand);
+    background:rgba(76,140,255,.16)}
+  .hitem .harrow{flex:0 0 auto;align-self:center;padding-right:2px;color:var(--sub);
+    font-size:18px;line-height:1.25}
+  /* 下载条目：复用 .hitem 骨架，右侧追加操作按钮 */
+  .hitem .hacts{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+  .hitem .hbtn{height:30px;padding:0 10px;border-radius:15px;border:none;
+    background:var(--fill-10);color:var(--text);font-family:inherit;
+    font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:700;line-height:1;white-space:nowrap}
+  .hitem .hbtn:active{opacity:.7}
+  .hitem .hbtn.pri{background:linear-gradient(135deg,var(--brand),var(--brand2));color:var(--on-brand)}
+  .hitem .hbtn.del{background:rgba(255,107,107,.14);color:var(--danger)}
+  /* 状态行：状态文字 + 字节数 */
+  .hitem .hstate{display:flex;justify-content:space-between;align-items:center;gap:8px;
+    font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub);margin-top:4px;line-height:1.2}
+  .hitem .hstate .run{color:var(--brand);font-weight:700}
+  .hitem .hstate .ok{color:var(--ok);font-weight:700}
+  .hitem .hstate .bad{color:var(--danger);font-weight:700}
+  /* 选集下载弹层：多选（逐集勾选 / 全选 → 缓存选中） */
+  .dlp-hint{font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub);line-height:1.75;margin:0 0 6px}
+  .dlp-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:2px 2px 8px;border-bottom:1px solid var(--fill-10);margin:0 0 2px}
+  .dlp-all{display:flex;align-items:center;gap:7px;margin:0;
+    font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:700;color:var(--text)}
+  .dlp-all input{width:17px;height:17px;margin:0;accent-color:var(--link-soft)}
+  .dlp-sel{font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub)}
+  .dlp-row{display:flex;align-items:center;gap:9px;padding:8px 2px;border-bottom:1px solid var(--fill-06)}
+  .dlp-row:last-child{border-bottom:none}
+  .dlp-row.picked .dlp-name{color:var(--brand)}
+  .dlp-chk{flex:0 0 auto;display:flex;align-items:center;margin:0}
+  .dlp-chk input{width:17px;height:17px;margin:0;accent-color:var(--link-soft)}
+  .dlp-name{flex:1;min-width:0;font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dlp-state{flex:0 0 auto;font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub)}
+  .dlp-btn{flex:0 0 auto;height:28px;padding:0 11px;border-radius:14px;border:1px solid var(--line);
+    background:var(--fill-07);color:var(--text);font-family:inherit;
+    font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;white-space:nowrap}
+  .dlp-btn:active{opacity:.7}
+  .dlp-btn.on{background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent;color:var(--on-brand)}
+  /* ===== 外观页 ===== */
+  /* 组间距（b266）：维持 b265 的 24px。
+     横线加回来后（见下方 .ttitle::after），视觉上已经是「标题行 + 侧边细线」，
+     不是贯穿全宽的分隔条，所以不需要把间距退回去 ——
+     24px 的留白负责划分组，横线负责收束标题行，两者各司其职。 */
+  .tsec{margin:24px 0 4px}
+  .ttitle{display:flex;align-items:center;gap:10px;min-height:18px;
+    font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub);
+    font-weight:600;letter-spacing:.5px;margin:0 0 10px 2px}
+  /* 小标题右侧接一条细横线（b261 加、b265 去掉、b266 加回）。
+     用 ::after 而不是 border-bottom：横线要跟着文字右端走，
+     border 只能贴容器四边；伪元素配 flex:1 自动吃掉剩余宽度。
+     颜色取 --line，与卡片分隔线同源，两套主题下都协调。 */
+  .ttitle::after{content:'';flex:1;height:1px;background:var(--line);min-width:12px}
+  /* 标题行右侧的当前值（如字号 100%）。
+     order:1 让它排到 ::after 之后 —— 伪元素在 DOM 里永远位于最后，
+     若不调整顺序，横线会被推到数值右侧只剩一小截，
+     正确效果是「字号 ───────── 100%」：横线在名称与数值之间填充。
+     margin-left 用 0：flex:1 的横线已经吃掉全部剩余空间，
+     此时 auto margin 分不到任何空间，写了也没有作用。 */
+  .ttitle-val{order:1;margin-left:0;font-variant-numeric:tabular-nums;
+    font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));
+    color:var(--sub);font-weight:600;opacity:.9}
+  /* 选项下方的说明小字（b230）：用于「切换后需重启」这类提示。
+     字号刻意比 .ttitle 再小一档、用 --sub 色，避免和选项文字抢注意力 */
+  /* 说明小字（b265）：opacity .85 → .6，与控件再拉开 2px。
+     旧值几乎和「未选中的按钮文字」同色，读起来像第三排按钮，
+     而不是「对上面那行的注脚」。弱化到 .6 后它退到背景层，
+     需要时才被读到。 */
+  .tnote{margin:9px 0 0 2px;font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));
+    color:var(--sub);opacity:.6;line-height:1.45}
+  .tsel{display:flex;gap:8px;flex-wrap:wrap}
+  /* 分段按钮（b265 重新校准权重）。
+     旧版未选中态是 panel2 + line 描边，深色主题下 panel2(#1E222B) 与
+     页面底色(#0F1115) 只差一档，而选中态是一整块紫色渐变 ——
+     两者对比过强又都「有边框」，一屏 5 处紫色时看起来就是一堆同重量的块，
+     用户眼睛不知道该看哪儿。
+     现在：未选中去掉描边、降低文字对比（sub + .75 透明度），
+     让它们明确退成「未激活」；选中态保留紫色并加一层柔和外发光，
+     形成「亮块浮起、灰块沉底」的层次，视线自然落在当前值上。 */
+  .tsel .topt{flex:1 1 0;min-width:72px;height:36px;border-radius:10px;
+    border:1px solid transparent;
+    background:var(--fill-07);color:var(--sub);opacity:.82;
+    font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;cursor:pointer;
+    transition:opacity .15s ease, background .15s ease}
+  /* b269：删掉此处独有的外发光。
+     那是 b265 为「一屏 5 处高亮太杂」加的视觉分级手段，
+     但全项目只有这一处有光晕 —— 其余 32 处选中态（分类页 .cat-tab、
+     源管理 .sm-chip、播放器 .pl-scale-row 等）都没有。
+     结果是「同一种选中语义，在外观页和非外观页长得不一样」，
+     用户在页面间移动时会觉得风格不统一。
+     统一的做法不是给 32 处都补光晕（那会让深色界面到处发光、更吵），
+     而是把这一处也去掉，回到渐变 + 白字的基准样式。 */
+  .tsel .topt.on{background:linear-gradient(135deg,var(--brand),var(--brand2));
+    color:var(--on-brand);border-color:transparent;opacity:1}
+  .tsel .topt:active{opacity:.7}
+  /* b274：主题色 6 个色块改为「两端对齐」。
+     原来 justify-content 默认是 flex-start：色块总宽固定 326px，
+     容器宽度随屏幕变大（360 屏 336、430 屏 406），左侧永远贴边、
+     右侧留白越来越多 —— 视觉上就是「左右距离不一样」。
+     space-between 让第一个贴左、最后一个贴右、中间等距分配。
+
+     但 space-between + wrap 有个陷阱：一旦换行，最后一行若只剩 1 个色块，
+     它会被推到最右边（孤零零贴在右边很难看）。
+     所以用 margin-based 方案更稳：不给容器 space-between，
+     改成「相邻色块之间用 margin-right 撑开、最后一个靠 margin-left:auto 靠右」——
+     不过 6 个色块固定宽 46px、容器最窄 336px 一定放得下（326 < 336），
+     换行只可能发生在用户把系统字号/显示尺寸调到极端放大的场景。
+     因此这里保留 space-between，另加 @media 兜底：窄到放不下时退回左对齐。 */
+  .tswatches{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;
+    padding-bottom:26px}
+  /* 兜底：容器窄于一行所需宽度（326px）时，space-between 会让孤立色块飞右边，
+     退回 flex-start + 固定间距，至少保持左对齐的可读性。 */
+  @media (max-width:352px){
+    .tswatches{justify-content:flex-start}
+  }
+  .tsw{position:relative;width:46px;height:46px;border-radius:50%;border:2px solid transparent;
+    cursor:pointer;padding:0;box-shadow:0 1px 4px rgba(0,0,0,.28)}
+  .tsw.on{border-color:var(--text);transform:scale(1.06)}
+  .tsw-nm{position:absolute;left:0;right:0;bottom:-16px;text-align:center;
+    font-size:calc(9.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub)}
+  .trow{display:flex;align-items:center;gap:10px;padding:8px 0}
+  .tlabel{flex:0 0 44px;font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));
+    color:var(--text);font-weight:600}
+  .trow .tsel{flex:1;min-width:0}
+  /* 外观页里的小按钮（b259）：导入字体 / 删除。
+     与 .topt 区分开：.topt 是「选中态」的分段按钮（选中后整块变主题色），
+     这里是动作按钮，不该有持久高亮。 */
+  .tbtn{flex:0 0 auto;height:32px;padding:0 14px;border-radius:9px;
+    border:1px solid var(--line);background:var(--panel2);color:var(--text);
+    font-family:inherit;font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));
+    font-weight:600;cursor:pointer;transition:opacity .15s}
+  .tbtn:active{opacity:.7}
+  /* 危险动作：只改文字色，不加红底 —— 删除入口就在外观页里，
+     整块红底会抢走页面主要的视觉焦点。 */
+  .tbtn.danger{color:var(--danger-soft);border-color:currentColor}
+  /* 单行横向滚动（b258）。用于字体选项这种「项目多、每项文字长」的行：
+     .tsel 默认 flex-wrap:wrap，4 个中文选项最小宽度 72px + gap 就超过
+     一行可用宽度，必然折成两行，把下面的字重/字号挤下去。
+     改法：不换行 + 横向滚动，用户左右滑即可。
+     -webkit-overflow-scrolling:touch 让 iOS/WebView 用惯性滚动，
+     否则手指拖起来是生硬的逐像素跟手。
+     隐藏滚动条：这一行高度只有 36px，滚动条会压住按钮圆角。 */
+  /* 单行横向滚动（b258）。用于字体选项这种「项目多、每项文字长」的行。
+     .tsel 默认 flex-wrap:wrap，4 个中文选项最小宽度 72px + gap 就超过
+     一行可用宽度，必然折成两行，把下面的字重/字号挤下去。
+     改法：不换行 + 横向滚动，用户左右滑即可。
+
+     b268 修「选中态光晕被裁」：
+     容器设了 overflow-y:hidden（必须 —— 一轴为 auto 时另一轴不能为 visible，
+     否则浏览器把 visible 计算成 auto，会出现纵向滚动条），
+     于是选中项 box-shadow 的下半部分被容器裁掉，
+     看起来比不滚动的行「扁」一截，两处选中样式不一致。
+     解法不是改阴影，而是给容器留出足够的内边距：
+     阴影视觉延伸约 下 12px / 左右 8px，这里纵向取 10px/14px 覆盖它。
+     纵向用负 margin 把多出来的空间从布局扣掉，避免整行被撑高、
+     与上下内容拉开不该有的空隙。
+
+     注意横向只加 padding、不加负 margin：
+     这里左右各加 10px 内边距，横向可视区域随之变窄 20px；
+     若再补负 margin 把盒子撑出去 20px，会与页面容器的左右边缘冲突，
+     b267 刚修掉的「sticky 头两侧露缝 / 横向溢出」问题就会复现。
+     横向取 8px：正好等于阴影的左右延伸量（blur 10 + spread -2），
+     再少就会把首尾两项的阴影裁掉。横向**不加**负 margin，
+     代价是这一行比其它行左右各内缩 8px —— 这是可接受的：
+     按钮本身仍有 14px 横向内边距，视觉上不会显得贴边。 */
+  .tsel-scroll{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;
+    -webkit-overflow-scrolling:touch;scrollbar-width:none;-ms-overflow-style:none;
+    padding:10px 8px 14px;
+    margin:-10px 0 -14px}
+  .tsel-scroll::-webkit-scrollbar{display:none;height:0}
+  /* 右侧补一段空白，让最后一个按钮能滚出完整光晕，
+     否则滑到尽头时最后一项贴着容器右边缘，光晕同样被切。 */
+  .tsel-scroll::after{content:'';flex:0 0 1px}
+  .tsel-scroll::-webkit-scrollbar{display:none;height:0}
+  /* 横向滚动时按钮不能再 flex:1 均分（可用宽度未知），改为按内容撑开 */
+  .tsel-scroll .topt{flex:0 0 auto;min-width:0;padding:0 14px;white-space:nowrap}
+  /* 滑杆（b265）：现在直接放在 .tsec 里，不再有 .trow 这个 flex 父级。
+     必须显式给 width:100%，否则 <input type=range> 会用自己的默认宽度，
+     在长标题下显得短一截。box-sizing 由全局 * 规则保证，不会溢出。
+     margin-top 抵消 range 控件自带的上边距，让滑轨与标题的距离可控。 */
+  .trange{display:block;width:100%;height:28px;margin:2px 0 0;accent-color:var(--brand)}
+  .tval{flex:0 0 44px;text-align:right;font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));
+    color:var(--sub);font-variant-numeric:tabular-nums}
+
+  /* 字体管理的动作按钮行（导入/重命名/删除）。
+     独立成一行并与上方留出间距：这几个是「动作」，
+     与上面那些「选择当前值」的控件性质不同，贴太近会被误认成同一组选项。 */
+  .trow-actions{display:flex;gap:8px;padding:4px 0 0}
+
+
+  /* ===== 更新下载进度浮层（b219）=====
+     为什么不用弹窗里的进度条：点「下载更新」时 dlgSetButtons 会先关闭弹窗，
+     弹窗内的进度条永远来不及显示。这里做成页面底部固定浮层，与弹窗解耦。
+     z-index 高于弹窗以外的所有层，但不遮住弹窗（弹窗关闭后才需要它）。 */
+  /* b220：改为屏幕居中显示（原先是贴底，用户反馈位置不对且挡住了底栏）。
+     居中方式：left/top 各 50% + translate(-50%,-50%)。不用 flex 是因为
+     这是 fixed 定位的浮层，直接位移比包一层 flex 容器更省 DOM。 */
+  /* z-index 必须低于 .dlg-mask(1200)：更新的提示里可能出现「需要授权」等弹窗，
+     若浮层压在上面，用户看不到也点不到对话框（b229 修的）。
+     同时不再给全屏遮罩 —— 之前用 ::before 铺了一层 rgba(0,0,0,.42)，
+     它会把层级更低的弹窗一起压暗，看起来像「对话框也变灰了」。 */
+  .upd-bar{position:fixed;left:50%;top:50%;
+    width:calc(100% - 48px);max-width:360px;box-sizing:border-box;
+    padding:13px 15px;border-radius:13px;
+    background:var(--panel2);border:1px solid var(--line);
+    box-shadow:0 12px 32px rgba(0,0,0,.38);
+    transform:translate(-50%,-50%) scale(.94);opacity:0;pointer-events:none;
+    transition:transform .22s ease,opacity .22s ease;z-index:1100}
+  .upd-bar.show{transform:translate(-50%,-50%) scale(1);opacity:1;pointer-events:auto}
+  .upd-bar-head{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+  .upd-bar-title{flex:1;min-width:0;font-weight:600;
+    font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-strong)}
+  .upd-bar-x{flex:0 0 auto;width:24px;height:24px;padding:0;border:none;background:none;
+    color:var(--txt-dim);cursor:pointer;
+    font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));
+    display:inline-flex;align-items:center;justify-content:center}
+  .upd-bar-x:active{opacity:.6}
+  .upd-bar-track{height:6px;border-radius:4px;background:var(--fill-08);overflow:hidden}
+  .upd-bar-track i{display:block;height:100%;width:0;border-radius:4px;
+    background:linear-gradient(90deg,var(--brand),var(--brand2));
+    transition:width .25s ease}
+  .upd-bar-txt{margin-top:6px;
+    font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-dim)}
+  .upd-bar-txt.err{color:var(--danger-soft)}
