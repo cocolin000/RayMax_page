@@ -1140,6 +1140,29 @@
     background:var(--fill-08);color:var(--txt-mid);font-family:inherit;
     font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1))}
   .dlg-acts button.pri{background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent;color:var(--accent-solid-text);font-weight:600}
+  /* ---- 备份管理弹窗的行（b337）----
+     行内那个「删除」按钮必须自己给样式：.ghost 只定义在 .setrow 里
+     （ui-rest.css: `.setrow button.ghost`），弹窗内容不在 .setrow 内 →
+     一条规则都命中不了 → 渲染成浏览器原生按钮，和全 app 的观感割裂。 */
+  .bk-mrow{display:flex;align-items:center;gap:8px;padding:9px 0;
+    border-bottom:1px solid var(--fill-12)}
+  .bk-mrow:last-child{border-bottom:none}
+  .bk-mrow .bk-mn{flex:1;min-width:0}
+  .bk-mrow .bk-mname{font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));
+    color:var(--txt-strong);word-break:break-all;line-height:1.45}
+  .bk-mrow .bk-mlatest{font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));
+    opacity:.6;margin-left:4px;font-weight:400}
+  .bk-mrow .bk-msub{font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));
+    color:var(--sub);margin-top:2px}
+  .bk-mrow button{flex:0 0 auto;height:30px;padding:0 13px;border-radius:9px;
+    border:1px solid var(--fill-14);background:var(--fill-08);color:var(--txt-mid);
+    font-family:inherit;font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  .bk-mrow button:active{opacity:.75}
+  .bk-mrow button.danger{color:var(--danger-mid);border-color:rgba(255,90,90,.4)}
+  /* 行内两步确认的「已上膛」态：整行淡红底 + 按钮变实心红，避免误以为还是普通「删除」 */
+  .bk-mrow.armed{background:rgba(255,90,90,.07);border-radius:9px;padding-left:7px;padding-right:7px}
+  .bk-mrow.armed button{background:var(--danger-mid);border-color:transparent;
+    color:#fff;font-weight:600}
   .dlg-b{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 15px;
     font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));line-height:1.9;color:var(--c-CFD6E2);
     white-space:pre-wrap;word-break:break-word;user-select:text;-webkit-user-select:text}
@@ -1595,6 +1618,14 @@
   .tsel .topt.on{background:linear-gradient(135deg,var(--brand),var(--brand2));
     color:var(--on-brand);border-color:transparent;opacity:1}
   .tsel .topt:active{opacity:.7}
+  /* 「待做」的风格选项（b340）：置灰 + 「待做」角标。
+     disabled 的按钮不会触发 click，视觉上也要明确「现在不能选」，
+     否则用户会反复点它。 */
+  .tsel .topt.todo{opacity:.45}
+  .tsel .topt.todo:active{opacity:.45}
+  .topt-todo{font-style:normal;margin-left:4px;padding:1px 4px;border-radius:5px;
+    background:var(--fill-12);color:var(--sub);
+    font-size:calc(9px * var(--fs-scale,1) * var(--fs-user,1));vertical-align:1px}
   /* b274：主题色 6 个色块改为「两端对齐」。
      原来 justify-content 默认是 flex-start：色块总宽固定 326px，
      容器宽度随屏幕变大（360 屏 336、430 屏 406），左侧永远贴边、
@@ -1724,3 +1755,64 @@
   .upd-bar-txt{margin-top:6px;
     font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-dim)}
   .upd-bar-txt.err{color:var(--danger-soft)}
+
+
+/* ===== 浅色模式下：图标 / 文本按钮的内容统一为黑色（b341）=====
+   只改 color（SVG 走 currentColor，所以图标「内容」和文字一起变黑），
+   不动任何按钮的 background / border —— 按钮底板该是什么还是什么。
+
+   为什么必须逐类点名，而不是改 --sub / --txt-dim：
+     那三个变量同时被非按钮文字引用（.meta / .tnote / .ttitle / .empty …），
+     把它们改成黑会把所有次要文字一起染黑，那是另一件事。
+     这里只针对「控件」（<button> 与几个 role=button 的图标按钮）下手。
+
+   为什么不用 html[data-theme="light"] .sm-chip 这种写法：
+     加上前缀后特异性变成 (0,2,1)，会压过 .sm-chip.on (0,2,0) ——
+     选中态的白字会被涂黑，看不出选中。所以每个带状态的控件都加 :not(...)
+     把状态类挡在外面（选中/危险/主按钮都保留自己的颜色）。
+
+   顺带修掉的实病：.sm-ib（编辑 / 更多）的 color 是 --on-brand（#fff），
+   背景是 --fill-14（13% 黑），浅色下 = 白图标配浅灰底，几乎看不见。 */
+html[data-theme="light"] .sm-chip:not(.on),
+html[data-theme="light"] .tsel .topt:not(.on):not(.todo),
+html[data-theme="light"] .tbtn:not(.danger),
+html[data-theme="light"] .mset-btn,
+html[data-theme="light"] .tbi:not(.on),
+html[data-theme="light"] .sm-act:not(.on),
+html[data-theme="light"] .sm-ib:not(.on),
+html[data-theme="light"] .sm-card.off .sm-ib,
+html[data-theme="light"] .dlg-x,
+html[data-theme="light"] .md-search .md-x,
+html[data-theme="light"] .sm-searchwrap .sm-clr,
+html[data-theme="light"] .shist-clr,
+html[data-theme="light"] .upd-bar-x,
+html[data-theme="light"] .blurb-close,
+html[data-theme="light"] .peak-modal-close,
+html[data-theme="light"] .dbg-copybtn,
+html[data-theme="light"] .sm-menu button:not(.del),
+html[data-theme="light"] .sm-acts button:not(.pri):not(.del),
+html[data-theme="light"] .dlg-acts button:not(.pri),
+html[data-theme="light"] .bk-mrow button:not(.danger),
+html[data-theme="light"] .sm-segrow button:not(.on),
+html[data-theme="light"] .sm-selbar button:not(.del):not(.act),
+html[data-theme="light"] .srcrow .op button:not(.del):not(.pri),
+html[data-theme="light"] .lv-seg button:not(.on),
+html[data-theme="light"] .lv-filter:not(.on),
+html[data-theme="light"] .lv-more,
+html[data-theme="light"] .sm-expbtn:not(.on):not(.pri),
+html[data-theme="light"] .dfav:not(.on),
+html[data-theme="light"] .dl-tabs button:not(.on),
+html[data-theme="light"] .dlp-sel,
+html[data-theme="light"] .epw-open,
+html[data-theme="light"] .ftag-mn,
+html[data-theme="light"] .setrow.gest button.gopt:not(.on),
+html[data-theme="light"] .avgrid button.avopt .ico,
+html[data-theme="light"] .ac-hero-card .ac-name-edit button.no,
+html[data-theme="light"] .ac-field .ac-pw-eye,
+html[data-theme="light"] .srcline button:not(.active),
+html[data-theme="light"] .sf-tpl,
+html[data-theme="light"] .sf-selbtn svg,
+html[data-theme="light"] .ditem .ic.updic svg,
+html[data-theme="light"] .lv-search .sclr{
+  color:#111;
+}

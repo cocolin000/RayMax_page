@@ -96,6 +96,30 @@
     var w = WEIGHTS[wk] || '400';
     st.setProperty('--font-weight', w);
     document.documentElement.setAttribute('data-fw', w);
+
+    /* 4) 界面风格（b340）：同样必须提前写，否则首帧按 clean 渲染再切玻璃，
+       会看到一闪。认 clean / glass —— 其余项是「待做」占位，
+       万一 localStorage 里被写进了它们的 key（含已撤下的 neo），
+       退回 clean（没有对应 CSS）。 */
+    var ui = get('rmp_ui_style_v1', 'clean');
+    if (ui !== 'clean' && ui !== 'glass') ui = 'clean';
+    document.documentElement.setAttribute('data-ui', ui);
+    /* 状态栏底色：玻璃底色和默认的 #F5F6F8 / #0F1115 差很多，
+       不跟着改的话顶部会露出一条与页面不搭的色带 */
+    if (ui === 'glass'){
+      try{
+        var mcg = document.querySelector('meta[name="theme-color"]');
+        if (mcg) mcg.setAttribute('content', resolved === 'dark' ? '#080B14' : '#E9EDFB');
+      }catch(e){}
+    }
+
+    /* 5) 液态玻璃「性能模式」（b365）：同样要在首帧前挂上，否则开机先按磨砂
+       渲染一帧再切过去，会闪一下。关的时候**不写属性** —— CSS 侧是
+       [data-glass-lite] 属性选择器，写 "0" 一样会命中（12-mine.js 的
+       applyUiStyle 那边也是「开 setAttribute / 关 removeAttribute」）。 */
+    if (ui === 'glass' && get('rmp_glass_lite_v1', '0') === '1'){
+      document.documentElement.setAttribute('data-glass-lite', '1');
+    }
   }catch(e){}
 })();
 </script>
@@ -106,6 +130,10 @@
 <link rel="stylesheet" href="css/ui-rest.css">
 <link rel="stylesheet" href="css/pages.css">
 <link rel="stylesheet" href="css/account.css">
+<!-- 界面风格覆盖层（b340）：必须放在最后 —— 它靠「加载顺序在后」赢过 base.css 的
+     html[data-theme] 变量定义（两者特异性相同，都是 (0,1,1)）。
+     所有规则都带 html[data-ui="glass"] 前缀，clean 模式下一条都不匹配。 -->
+<link rel="stylesheet" href="css/ui-glass.css">
 </head>
 <body>
 <script>
@@ -153,7 +181,7 @@ window.onerror = function(msg, src, line, col, err){
 <div class="pages" id="pages">
 <section class="page on" id="pageHome">
 <header>
-  <div class="brand" id="brandTitle"><span class="dot"></span><small id="brandVer">RayMaxPlayer v1.1.6</small></div>
+  <div class="brand" id="brandTitle"><span class="dot"></span><small id="brandVer">RayMaxPlayer</small></div>
   <div class="searchbar" id="searchbar">
     <!-- b230：type 必须是 text。用 search 时 WebView 会渲染原生蓝色清除按钮，
          它不受主题控制、样式与另两个搜索框（订阅/文档）的自定义 ✕ 不一致。
@@ -189,6 +217,10 @@ window.onerror = function(msg, src, line, col, err){
        滚动容器仍是 #catBody（保持既有 scrollTop 记忆/返回顶部/下拉刷新逻辑不变）。
        头部内容由 renderCatPage() 写入 #catHead。 -->
   <div class="cat-head" id="catHead"></div>
+  <!-- b359：源下拉列表的浮层宿主（fixed 定位，不参与头部文档流）。
+       与 #liveMenuHost / #smMenuHost 同一套做法：内容由 JS 写进这里，
+       因为菜单要按触发按钮的实时位置定位，塞进 #catHead 会被重建冲掉。 -->
+  <div id="catSrcMenuHost"></div>
   <div class="cat-body" id="catBody">
     <!-- b85 下拉刷新指示器：放在影片列表内部（分类标签栏之后、片库网格之前），
          正式渲染时由 renderCatPage() 拼进 catBody 的 html（本段只是「还没选源」初始态的副本）。
@@ -256,7 +288,10 @@ window.onerror = function(msg, src, line, col, err){
       <button class="mset-btn" id="setAbout" type="button">关于 RayMaxPlayer</button>
     </div>
     <!-- id/类名（setVersionRow / .vval）保持不变：Peak 隐藏入口连点 5 次依赖它 -->
-    <div class="mset-row mset-ver" id="setVersionRow"><span class="vval">版本 v1.1.7 b328</span></div>
+    <div class="mset-row mset-ver" id="setVersionRow"><span class="vval">版本</span></div>
+    <!-- b339：占位文本里不再写死版本号（原先是 v1.1.7 b328，早就不对了）——
+         真值由 12-mine.js 用 APP_VER/APP_BUILD 写入，而那两个值现在来自
+         AppBridge.versionName/versionCode（即 build.gradle），单一来源。 -->
   </div>
 </section>
 </div>
@@ -271,7 +306,7 @@ window.onerror = function(msg, src, line, col, err){
 </nav>
 
 <div class="dlg-mask" id="dlgMask">
-  <div class="dlg">
+  <div class="dlg" data-surface="sheet">
     <div class="dlg-h"><span class="t" id="dlgTitle"></span><button class="dlg-x" id="dlgClose" type="button" data-ico="close"></button></div>
     <div class="dlg-b" id="dlgBody"></div>
     <!-- 弹窗底部按钮区（b51）：由 openDlg(title, html, opts) 的 opts.buttons 渲染；
@@ -361,7 +396,7 @@ window.onerror = function(msg, src, line, col, err){
   </div>
   <div class="pl-jump" id="plJumpPanel">
     <div class="jmask" id="plJumpMask"></div>
-    <div class="jbox">
+    <div class="jbox" data-surface="sheet">
       <div class="jhead">
         <div class="jt">进度跳转<small class="jscope" id="plJumpScope"></small></div>
         <button class="jx" id="plJumpClose" data-ico="close"></button>
@@ -399,7 +434,7 @@ window.onerror = function(msg, src, line, col, err){
 
   <div class="pl-jump" id="plCastPanel">
     <div class="jmask" id="plCastMask"></div>
-    <div class="jbox">
+    <div class="jbox" data-surface="sheet">
       <div class="jhead">
         <div class="jt">投屏到设备<small class="jscope" id="plCastScope"></small></div>
         <button class="jx" id="plCastClose" data-ico="close"></button>
@@ -416,7 +451,7 @@ window.onerror = function(msg, src, line, col, err){
 
   <div class="pl-drawer" id="plDrawer">
     <div class="mask" id="plMask"></div>
-    <div class="panel">
+    <div class="panel" data-surface="sheet">
       <div class="dhead">
         <div class="dt" id="plDrawerTitle">选集</div>
         <button class="dx" id="plDrawerClose" data-ico="close"></button>
@@ -429,7 +464,7 @@ window.onerror = function(msg, src, line, col, err){
 
   <div class="pl-jump" id="plJumpAdmin">
     <div class="jmask" id="plJumpAdminMask"></div>
-    <div class="jbox">
+    <div class="jbox" data-surface="sheet">
       <div class="jhead">
         <div class="jt">跳转管理<small class="jscope" id="plJumpAdminScope"></small></div>
         <button class="jx" id="plJumpAdminClose" data-ico="close"></button>

@@ -184,15 +184,31 @@
   .to-top.show{display:flex}
   .to-top:active{opacity:.8}
 
-  /* 分类页源列表栏样式 */
-  /* b108：源栏已移到固定头部（常驻不滚走），源多时会挤占列表可视区，
-     故限高并自身可滚。它是独立区域，不影响 #catBody 的滚动判定。 */
-  .cat-src-list{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;padding-bottom:12px;
-    border-bottom:1px solid var(--fill-07);
-    max-height:96px;overflow-y:auto;-webkit-overflow-scrolling:touch}
-  .cat-src-item{padding:7px 10px;border-radius:10px;background:var(--fill-055);
+  /* 分类页源选择栏（b359 改版：一排 + 行尾下拉按钮）
+     原来 flex-wrap:wrap + max-height:96px 自身可滚 —— 源一多就堆成 3~4 行，
+     把分类 tab 和片库一起往下顶（用户截图里 8 个源占了四行）。
+     现在：单行横向滚动（隐藏滚动条）+ 行尾一个「切换源」按钮，
+     点开是浮层列表（样式复用 .sm-menu），全部源一屏可见。
+     .cat-src-bar 只管这条栏的间距/分隔线；.cat-src-list 才是滚动容器。 */
+  .cat-src-bar{display:flex;align-items:center;gap:8px;margin-bottom:12px;padding-bottom:12px;
+    border-bottom:1px solid var(--fill-07)}
+  .cat-src-list{flex:1 1 auto;min-width:0;display:flex;flex-wrap:nowrap;gap:8px;
+    overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;
+    scrollbar-width:none;-ms-overflow-style:none}
+  .cat-src-list::-webkit-scrollbar{display:none}
+  .cat-src-item{flex:0 0 auto;white-space:nowrap;padding:7px 10px;border-radius:10px;background:var(--fill-055);
     border:1px solid var(--fill-09);color:var(--txt-mid);line-height:1.25;font-family:inherit;
     font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1))}
+  /* 行尾按钮：不参与滚动（它在滚动容器外），所以永远可见 */
+  .cat-src-more{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:4px;
+    height:30px;padding:0 9px;border-radius:10px;border:1px solid var(--fill-12);
+    background:var(--fill-055);color:var(--txt-mid);font-family:inherit;white-space:nowrap;
+    font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1))}
+  .cat-src-more .ico{width:13px;height:13px;flex:0 0 auto}
+  .cat-src-more:active{opacity:.8}
+  /* 下拉列表：外层用 .sm-menu（fixed 贴着按钮下方），这里只补选中态与限高 */
+  .cat-src-menu{max-height:56vh;overflow-y:auto;-webkit-overflow-scrolling:touch;min-width:132px}
+  .cat-src-menu button.on{background:var(--brand-12);border-color:var(--brand-bd);color:var(--brand);font-weight:600}
   .cat-src-item.on{background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent;color:var(--accent-solid-text);font-weight:600}
   .cat-src-empty{font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));color:var(--c-6b7684);line-height:1.6}
 
@@ -313,6 +329,8 @@
     background:var(--panel2);color:var(--text);font-family:inherit;font-weight:600;
     font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1))}
   .epw-bar .ghost:active{opacity:.7}
+  /* b339：一条都没勾时「立即检查更新」不可点 —— 沿用项目里 disabled 的透明度约定 */
+  .epw-bar .ghost:disabled{opacity:.45;cursor:default}
   .epw-barhint{font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub)}
   .epw-list{display:flex;flex-direction:column;gap:8px}
   .epw-item{display:flex;align-items:center;gap:11px;padding:11px 12px;

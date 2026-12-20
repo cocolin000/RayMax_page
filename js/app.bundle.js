@@ -25,7 +25,7 @@
    *   1) 通用弹窗 dlgMask        —— openDlg 弹出的所有对话框
    *   2) 剧情简介 blurbMask      —— 影片详情「剧情简介」浮层
    *   3) Peak 密码 peakPwdMask   —— 隐藏入口的密码框
-   *   4) 播放器选集抽屉 plMask
+   *   4) 播放器选集抽屉 plMask      —— 【例外】总开关为 false 时也允许点遮罩关闭
    *   5) 进度跳转面板 plJumpMask
    *   6) 投屏面板 plCastMask
    *   7) 跳转管理 plJumpAdminMask
@@ -37,10 +37,15 @@
   /* 遮罩点击的统一闸门。所有「点遮罩关闭」的监听都必须包这一层，
      不要再在各处自己写 `if (!MASK_CLOSE_ENABLED) return;` ——
      散落 7 处的判断迟早会漏一处，而漏掉的那处正好是用户抱怨的那个弹窗。
-     用法：el.addEventListener('click', maskClick(closeFn)) */
-  function maskClick(fn){
+     用法：el.addEventListener('click', maskClick(closeFn))
+
+     always 传 true = 无视总开关，始终允许点遮罩关闭（逐处白名单，不放开全局）。
+     目前只有播放器选集抽屉（plMask）用它：用户明确要求选集框要能点一下外面就收起来 ——
+     它是可反复开关的临时面板（不填内容、误触没有任何损失），
+     与「表单/更新说明怕误触丢内容」不是一类，所以只对它开口子、其余 6 处仍关着。 */
+  function maskClick(fn, always){
     return function(ev){
-      if (!MASK_CLOSE_ENABLED) return;
+      if (!always && !MASK_CLOSE_ENABLED) return;
       return fn.call(this, ev);
     };
   }
@@ -425,8 +430,21 @@
   /* 详情页返回列表时恢复的滚动位置：影视列表与 Peak 列表分别记录 */
   var movieListScroll = 0;
   /* 详情页来源标签：分类页 / 我的页点卡片进入时记录来源，返回时回到原页面 */
-  /* ===== 版本单一来源（升版本：改这两行 + app/build.gradle versionCode） ===== */
-  var APP_VER = 'v1.1.8', APP_BUILD = 'b330';
+  /* ===== 版本号（b339）：真值只留 app/build.gradle 一处 =====
+     以前这里是写死的 'v1.1.8' / 'b338'，和 build.gradle 的 versionName / versionCode
+     是两份数据 —— 升版本改一处忘另一处，「关于」页就与安装包对不上。
+     现在从原生桥取（AppBridge.versionName / versionCode，值来自 BuildConfig）。
+     下面两个值只是「桥拿不到」时的兜底（直接用浏览器打开 index.html 调试时会走到）。 */
+  var APP_VER = 'v0.0.0', APP_BUILD = 'b0';
+  (function(){
+    try {
+      if (!window.AndroidApp) return;
+      var vn = (typeof AndroidApp.versionName === 'function') ? AndroidApp.versionName() : '';
+      var vc = (typeof AndroidApp.versionCode === 'function') ? AndroidApp.versionCode() : 0;
+      if (vn) APP_VER = 'v' + String(vn).replace(/^[vV]/, '');
+      if (vc) APP_BUILD = 'b' + vc;
+    } catch (e) {}
+  })();
   /* ===== 请求节流闸门（防抖/节流统一入口） =====
      同一 gate 名（可带 key，如分类 ID / 关键词 / 源 ID）在 ms 毫秒内只放行一次，
      用于阻止「快速连点栏目 / 重复搜索 / 反复探测」造成的重复请求风暴。
@@ -448,24 +466,25 @@
   function appVerShort(){ return APP_VER + ' (' + APP_BUILD + ')'; }
 
   /* 构建类型文案（b179）：跟随实际构建变体，不再写死「Debug」。
-     数据来自原生桥 AndroidApp.buildType / isDebugBuild / isReleaseSigned，
-     对应 BuildConfig.BUILD_TYPE / DEBUG / RELEASE_SIGNED（见 app/build.gradle）。
-     为什么要三档而不是只看 DEBUG：release 变体在未配置发行签名时会退回 debug 证书
-     （见 build.gradle 的 hasReleaseSigning 分支），那种包照样不能算正式发布。 */
+     数据来自原生桥 AndroidApp.buildType / isDebugBuild，
+     对应 BuildConfig.BUILD_TYPE / DEBUG（见 app/build.gradle）。
+     「关于」页这一栏只要两个词：Debug / Release —— 不要括号解释
+     （以前写的「（自签名，仅供测试与个人使用）」这类文案已去掉）。
+     release 变体是否用了发行签名（isReleaseSigned）不再参与这里的显示。 */
   function appBuildTypeText(){
-    var bt = '', dbg = null, signed = null;
+    var bt = '', dbg = null;
     try {
       if (window.AndroidApp){
         if (typeof window.AndroidApp.buildType === 'function') bt = window.AndroidApp.buildType() || '';
         if (typeof window.AndroidApp.isDebugBuild === 'function') dbg = window.AndroidApp.isDebugBuild();
-        if (typeof window.AndroidApp.isReleaseSigned === 'function') signed = window.AndroidApp.isReleaseSigned();
       }
     } catch (e) { /* 桥不可用：走下面的兜底 */ }
-    if (dbg === true) return 'Debug（自签名，仅供测试与个人使用）';
-    if (dbg === false) return signed ? 'Release（正式构建）' : 'Release（未配置发行签名，仅供本地验证）';
+    if (dbg === true) return 'Debug';
+    if (dbg === false) return 'Release';
     /* 极少数情况（如浏览器里直接打开页面调试）拿不到原生信息：
-       用变体名兜底，至少不会把 release 谎称成 Debug。 */
-    return bt ? (bt + '（构建信息不可用）') : '未知（构建信息不可用）';
+       用变体名（首字母大写）兜底，至少不会把 release 谎称成 Debug。 */
+    if (bt) return bt.charAt(0).toUpperCase() + bt.slice(1);
+    return '未知';
   }
 
   /* ==================== 检查版本更新（GitHub Release）====================
@@ -5007,6 +5026,9 @@
     __store.set('reqSrcOverride', (s && s.kind === 'movie') ? s : null);
     var bodyEl = document.getElementById('catBody');
     if (!bodyEl) return;
+    /* b359：头部每次整体重建，源下拉菜单按 fixed 坐标会悬在旧按钮位置 →
+       重绘前先收起（同订阅页 liveMenuFor 的处理） */
+    if (catSrcMenuOn) catSrcMenuClose();
     /* b108（方案B）：源tab栏与分类tab栏渲染到固定头部，不参与滚动 */
     var headEl = document.getElementById('catHead');
     if (!headEl) return;
@@ -5098,11 +5120,15 @@
     loadCatLibrary(catState.catId, 1, gridEl);
   }
 
-  /* 生成分类页源列表 HTML（仅影视源） */
+  /* 生成分类页源列表 HTML（仅影视源）
+     b359：从「多行换行」改成「一排横滑 + 行尾下拉按钮」。
+     源一多（用户有 8 个）原来会堆成 3~4 行，把分类 tab 和片库一起顶下去；
+     单行横滑还有个毛病：选中的源可能滚在屏幕外，末尾的按钮给出「全部源」入口。
+     按钮在滚动容器 .cat-src-list 之外（.cat-src-bar 里），所以永远看得见。 */
   function renderCatSrcListHtml(){
     var cur = catSource();
     var all = allSources();
-    var html = '<div class="cat-src-list">';
+    var html = '<div class="cat-src-bar"><div class="cat-src-list">';
     var n = 0;
     for (var i = 0; i < all.length; i++){
       var src = all[i];
@@ -5113,6 +5139,12 @@
       html += '<button class="cat-src-item' + on + '" data-srcid="' + esc(src.id) + '">' + esc(src.name) + '</button>';
     }
     if (!n) html += '<span class="cat-src-empty">暂无可用影视源</span>';
+    html += '</div>';
+    /* 只有 1 个源时按钮没意义（没有可切的） */
+    if (n > 1){
+      html += '<button class="cat-src-more" id="catSrcMore" data-catmore="1" aria-label="切换播放源">' +
+              '<span>切换源</span>' + icon('chevron-down') + '</button>';
+    }
     html += '</div>';
     return html;
   }
@@ -5133,6 +5165,92 @@
         return function(){ pickSourceOnCatPage(el.getAttribute('data-srcid')); };
       })(items[k]));
     }
+
+    /* 单行横滑后，选中的源可能在可视区外 —— 把它滚到中间。
+       用 rect 相减而不是 offsetLeft：offsetParent 不一定是 .cat-src-list。 */
+    try {
+      var onEl = listEl.querySelector('.cat-src-item.on');
+      if (onEl && listEl.scrollWidth > listEl.clientWidth + 1){
+        var r = onEl.getBoundingClientRect(), lr = listEl.getBoundingClientRect();
+        listEl.scrollLeft += (r.left - lr.left) - (lr.width - r.width) / 2;
+      }
+    } catch (e) {}
+
+    /* 行尾「切换源」按钮（每次重绘都是新节点，所以逐个绑） */
+    var moreBtn = document.getElementById('catSrcMore');
+    if (moreBtn){
+      moreBtn.addEventListener('click', function(ev){
+        ev.stopPropagation();
+        catSrcMenuOn = !catSrcMenuOn;
+        catSrcMenuRender();
+      });
+    }
+
+    /* 下拉列表：绑在宿主上做委托（内容每次重绘都是新节点），只绑一次 */
+    var host = document.getElementById('catSrcMenuHost');
+    if (host && !host.__bound){
+      host.__bound = true;
+      host.addEventListener('click', function(ev){
+        var t = ev.target;
+        while (t && t !== host){
+          var id = t.getAttribute && t.getAttribute('data-catsrcid');
+          if (id){
+            ev.stopPropagation();
+            catSrcMenuOn = false; catSrcMenuRender();
+            pickSourceOnCatPage(id);
+            return;
+          }
+          t = t.parentNode;
+        }
+      });
+    }
+    /* 外部点击收起（捕获阶段：行内 chip 的点击会先于冒泡触发，
+       用冒泡会出现「点了别的源，菜单还开着」）—— 与订阅页 live 菜单同一手法 */
+    if (!window.__catSrcMenuOutsideBound){
+      window.__catSrcMenuOutsideBound = true;
+      document.addEventListener('click', function(ev){
+        if (!catSrcMenuOn) return;
+        var t = ev.target;
+        while (t){
+          if (t.getAttribute && (t.getAttribute('data-catsrcid') || t.getAttribute('data-catmore'))) return;
+          if (t.id === 'catSrcMenuHost') return;
+          t = t.parentNode;
+        }
+        catSrcMenuClose();
+      }, true);
+    }
+  }
+
+  /* ---- b359：分类页源下拉列表（行尾按钮展开）---- */
+  var catSrcMenuOn = false;
+
+  function catSrcMenuRender(){
+    var host = document.getElementById('catSrcMenuHost');
+    if (!host) return;
+    if (!catSrcMenuOn){ setHtml(host, '', '08-source-core:catmenu'); return; }
+    var cur = catSource();
+    var all = allSources();
+    var h = '';
+    for (var i = 0; i < all.length; i++){
+      var src = all[i];
+      if (src.kind !== 'movie' || !isSrcOn(src)) continue;
+      var on = (cur && src.id === cur.id) ? ' class="on"' : '';
+      h += '<button data-catsrcid="' + esc(src.id) + '"' + on + '>' + esc(src.name) + '</button>';
+    }
+    if (!h) h = '<div class="tnote" style="padding:6px 10px">暂无可用影视源</div>';
+    /* 贴着按钮下方展开（同订阅页 live 菜单：按钮可能已滚走，取不到就退回顶部） */
+    var btn = document.getElementById('catSrcMore');
+    var r = btn ? btn.getBoundingClientRect() : null;
+    var right = r ? Math.max(8, window.innerWidth - r.right) : 12;
+    var top = r ? (r.bottom + 6) : 80;
+    setHtml(host, '<div class="sm-menu cat-src-menu" style="right:' + right + 'px;top:' + top +
+      'px;left:auto">' + h + '</div>', '08-source-core:catmenu');
+  }
+
+  function catSrcMenuClose(){
+    if (!catSrcMenuOn) return;
+    catSrcMenuOn = false;
+    catSrcMenuRender();
   }
 
   /* 分类页内切源：只影响分类页自己（不写全局影视源）。
@@ -5910,7 +6028,7 @@
   /* ===================== 源管理页（底部「源管理」标签）===================== */
 
   /* UI 层状态：筛选 / 搜索 / 连接测试结果 */
-  var smFilter = 'all';   /* all | builtin | custom | off */
+  var smFilter = 'all';   /* all | on | off */
   var smQuery  = '';      /* 名称或地址关键词 */
   var smTest   = {};      /* id -> {testing, ok, costMs, count, msg, only, search, category, detail} */
   __store.def('smTest', 'ui', smTest, function(){ return smTest; }, function(v){ smTest = v; });  /* 容器：属性写点直接操作原对象，整体替换少见 */
@@ -6000,7 +6118,7 @@
 
   /* ---------- 筛选 chips ---------- */
   function srcChipsHtml(){
-    var defs = [['all', '全部'], ['custom', '自定义'], ['off', '已停用']];
+    var defs = [['all', '全部'], ['on', '已启用'], ['off', '已停用']];
     var h = '<div class="sm-chiprow"><div class="sm-chips">';
     for (var i = 0; i < defs.length; i++){
       h += '<button class="sm-chip' + (smFilter === defs[i][0] ? ' on' : '') +
@@ -6329,8 +6447,10 @@
     var more = '<button class="sm-ib sm-morebtn' + (smMenuId === s.id ? ' on' : '') +
       '" data-more="' + esc(s.id) + '" title="更多">' + iconSvg('more') + '</button>';
 
-    /* 卡片只保留「名称 + 状态标签 + 开关 + 编辑 + 更多」，
-       不再外显地址 / 规则等介绍性文字（改由 更多 → 「源信息」查看）。 */
+    /* 卡片只保留「名称 + 状态标签 + 激活 + 开关 + 编辑 + 更多」，
+       不再外显地址 / 规则等介绍性文字（改由 更多 → 「源信息」查看）。
+       b361：激活 / 编辑 曾经（b360 新拟物修复稿）被收进 更多 菜单，
+       用户明确要求在卡片上直接看到 —— 已还原成行内按钮。 */
     /* 激活按钮：多选、不互斥。
        停用的源不渲染该按钮（原来只是 disabled 变灰，按钮还占着位置，
        在一排停用卡片里显得像是可点的入口）。停用源本来就无法参与多源搜索，
@@ -6376,7 +6496,7 @@
     if (top + mh > vh - 8) top = Math.max(8, r.top - mh - 6);
     return { left: left, top: top, width: smMenuW };
   }
-  /* 卡片 更多 菜单 */
+  /* 卡片 更多 菜单（b361：编辑 / 激活 已回到行内按钮，菜单恢复原样） */
   function srcCardMenuHtml(s){
     if (!s) return '';
     return '<div class="sm-menu">' +
@@ -7004,6 +7124,8 @@
         return function(){ doDeleteSource(el.getAttribute('data-del2')); };
       })(els[i]));
     }
+    /* 编辑 / 激活 是行内按钮（b361 已还原），由 11-sm-backup.js 的 bindSrcCards
+       绑在 #smListBox 里；这里只剩菜单自己的那几项。 */
     els = host.querySelectorAll('[data-cancel]');
     for (i = 0; i < els.length; i++){
       els[i].addEventListener('click', function(){
@@ -7280,8 +7402,6 @@
     var out = '', shown = 0;
     for (var g = 0; g < groups.length; g++){
       var isB = groups[g][1];
-      if (smFilter === 'builtin' && !isB) continue;
-      if (smFilter === 'custom' && isB) continue;
       /* 先收集本组命中的源，再排序后渲染：
          停用的排到组末尾（启用在前、停用在后），同状态内保持原顺序。
          用「先分两组再拼接」而不是 sort 比较函数——sort 在多浏览器/WebView 上
@@ -7292,7 +7412,8 @@
       for (var i = 0; i < all.length; i++){
         var s = all[i];
         if (!!s.builtin !== isB) continue;
-        if (smFilter === 'off' && (s.builtin || s.enabled !== false)) continue;
+        if (smFilter === 'on' && !isSrcOn(s)) continue;
+        if (smFilter === 'off' && isSrcOn(s)) continue;
         if (q){
           var hay = (s.name || '') + ' ' + (s.searchUrl || '') + ' ' +
                     (s.listUrl || '') + ' ' + (s.detailUrl || '');
@@ -7319,7 +7440,8 @@
         body += srcCardHtml(ordered[j], isB);
         shown++;
       }
-      if (body) out += '<div class="sm-grp">' + groups[g][0] + '</div>' + body;
+      /* 分组标题行（原「自定义源」）已移除：内置源删除后只剩这一组，标题纯属噪音 */
+      if (body) out += body;
     }
     if (!shown) out = '<div class="srctip" style="text-align:center">没有匹配的源</div>';
     return out;
@@ -7729,7 +7851,7 @@
         .replace(/[?&]$/, '');
     }
     if (!target){
-      setStatus('先填「基础地址」或「搜索地址」，才知道去哪个站抓取', true);
+      toastMsg('请先填「基础地址」或「搜索地址」');
       return;
     }
     if (!/^https?:\/\//i.test(target)){
@@ -8245,14 +8367,26 @@
   };
   /* 原生保存结果回调（App 内） */
   window.__rmpSaveResult = function(ok, info){
+    var detail = info || (ok ? 'JSON 文件' : '保存失败');
+    var msg = ok ? ('✓ 备份已保存「' + detail + '」') : ('✗ ' + detail);
     if (fileDlgMode === 'backup'){
       fileDlgMode = 'src';
-      setStatus(ok ? ('✓ 备份已保存「' + (info || 'JSON 文件') + '」')
-                   : ('✗ ' + (info || '保存失败')), !ok);
+      /* b332：导出结果必须「看得见」。以前这里只调 setStatus，而：
+         · 成功（isErr=false）在非首页会被直接丢弃 —— 备份页在「我的」里，curTab='mine'；
+         · 失败（isErr=true）文案不属校验类（ELOG_HINT_RE）时只写错误日志，同样不显示。
+         结果就是导出完什么提示都没有，成没成功都靠猜。
+         改用 toast（原生提示，与当前标签页无关）；状态栏那条保留给首页场景。 */
+      try { toastMsg(msg); } catch (e) {}
+      setStatus(msg, !ok);
       return;
     }
-    if (ok) smMsg('✓ 已保存「' + (info || 'JSON 文件') + '」');
-    else smMsg('✗ ' + (info || '保存失败'));
+    if (ok) smMsg('✓ 已保存「' + detail + '」');
+    else smMsg('✗ ' + detail);
+    /* 源配置导出的提示写在导出页的 #smImpMsg 里（页内可见）；
+       万一那时页面已经切走、元素不在 DOM，补一条 toast，避免又一次「没有任何反馈」。 */
+    if (!document.getElementById('smImpMsg')){
+      try { toastMsg(ok ? ('✓ 已保存「' + detail + '」') : ('✗ ' + detail)); } catch (e) {}
+    }
   };
 
   /* ===================== 备份与恢复 =====================
@@ -8279,6 +8413,10 @@
   var BACKUP_KEYS = [
     'sp_history_v1',        /* 历史播放 */
     'sp_fav_v1',            /* 我的收藏 */
+    /* b335：收藏页的标签注册表。之前漏了 —— 账号页的「云备份」清单里
+       一直列着它，但真正的备份（本文件这套 BACKUP_KEYS）没收，换机后
+       自己新建的标签会凭空消失（收藏条目还在，标签没了）。 */
+    'sp_fav_tags_v1',       /* 收藏页标签 */
     'sp_profile_v1',        /* 个人资料 */
     'sp_sources_v1',        /* 自定义源 */
     'sp_cur_src_v1',        /* 当前源 */
@@ -8293,7 +8431,7 @@
     'rmp_font_family_v1',   /* 字体 */
     'rmp_font_weight_v1',   /* 字重 */
     'rmp_fs_user_v1',       /* 字号 */
-    'rmp_disclaimer_v51',   /* 协议已读标记 */
+    'rmp_disclaimer_v52',   /* 协议已读标记 */
     'pl_gestures',          /* 手势 */
     'pl_gest_open_v2',      /* 手势区展开态 */
     'pl_auto_next',         /* 自动连播 */
@@ -8327,11 +8465,11 @@
     'sp_live_ch_v1'            /* 订阅频道缓存：一个源几千条，可随时重拉，不备份 */
   ];
 
-  /** 备份文件名：raymaxplayer-backup-YYYYMMDD-HHmm.json */
+  /** 备份文件名：raymaxplayer-backup-YYYYMMDD-HHmm.rmpbk（b333：加密包后缀） */
   function backupFileName(){
     var d = new Date(), p = function(n){ return (n < 10 ? '0' : '') + n; };
     return 'raymaxplayer-backup-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) +
-      '-' + p(d.getHours()) + p(d.getMinutes()) + '.json';
+      '-' + p(d.getHours()) + p(d.getMinutes()) + '.rmpbk';
   }
 
   /** 是否是排除项（固定键或前缀） */
@@ -8406,6 +8544,151 @@
     return data;
   }
 
+  /* ===================== 凭据类请求头剥离（b333）=====================
+     备份文件会落到用户自己的云盘（WebDAV）或随手转发出去，属于「离开本机」的数据。
+     源配置里的请求头原文（sp_sources_v1[].headers）常带 Cookie: cf_clearance=… 或
+     Authorization: Bearer …，这类值必须留在本机。
+
+     为什么剥掉 cookie 几乎没有功能损失：sp_sources_v1 里的 cookie 基本都是
+     Cloudflare 的 cf_clearance —— 它跟「IP + UA」绑定还有有效期，换台手机
+     恢复后本来就是废的，那边重新点一次「一键抓取」即可（源编辑页有该按钮）。
+
+     为什么用正则按名字匹配而不是白名单：请求头是用户手写的任意 `Key: Value`，
+     白名单会悄悄删掉用户自己加的功能性头（如某些站的 X-Requested-With）。
+     这里按「名字像凭据」来剥，误伤面更小。 */
+  var BACKUP_SECRET_HDR_RE = /(^|[-_])(cookie|cookies|set[-_]?cookie|authorization|proxy[-_]auth\w*|token|auth|session|sid|api[-_]?key|apikey|secret|passw\w*|credential|signature|sign)([-_]|$)/i;
+
+  /** 过滤一段「每行一条 Key: Value」的请求头文本，丢掉凭据类行。 */
+  function stripSecretHeaders(text){
+    var lines = String(text == null ? '' : text).split(/\r?\n/);
+    var out = [];
+    for (var i = 0; i < lines.length; i++){
+      var ln = lines[i];
+      if (!ln || !ln.trim()) continue;
+      var c = ln.indexOf(':');
+      var name = c > 0 ? ln.slice(0, c).trim() : '';
+      if (name && BACKUP_SECRET_HDR_RE.test(name)) continue;   /* 丢 */
+      out.push(ln);
+    }
+    return out.join('\n');
+  }
+
+  /** 把备份里的凭据类请求头剥掉（就地改 data，返回 data）。 */
+  function backupStripSecrets(data){
+    if (!data) return data;
+    var raw = data.sp_sources_v1;
+    if (typeof raw !== 'string' || !raw) return data;
+    try {
+      var arr = JSON.parse(raw);
+      if (!arr || arr.length === undefined) return data;
+      var changed = false;
+      for (var i = 0; i < arr.length; i++){
+        var it = arr[i];
+        if (!it || typeof it !== 'object') continue;
+        /* 源对象里这个字段在存储里叫 headers；老备份/线格式里也可能是 h */
+        var f = (typeof it.headers === 'string') ? 'headers'
+              : ((typeof it.h === 'string') ? 'h' : '');
+        if (!f) continue;
+        var kept = stripSecretHeaders(it[f]);
+        if (kept !== it[f]){ it[f] = kept; changed = true; }
+      }
+      if (changed) data.sp_sources_v1 = JSON.stringify(arr);
+    } catch (e) { /* 解析失败就原样带走，不因为剥离逻辑把整个导出搞挂 */ }
+    return data;
+  }
+
+  /**
+   * 组装完整备份 payload（导出 / WebDAV 上传共用）。
+   * 返回 null 表示没有任何可导出的数据。
+   */
+  function buildBackupPayload(){
+    var data = backupStripSecrets(backupSlimSubs(backupCollectLS()));
+    var n = 0;
+    for (var k in data) { if (Object.prototype.hasOwnProperty.call(data, k)) n++; }
+    if (!n) return null;
+    var st = backupStats();
+    return {
+      app: BACKUP_APP,
+      format: BACKUP_FORMAT,
+      version: BACKUP_VERSION,
+      exportedAt: new Date().toISOString(),
+      appVersion: (typeof APP_VER === 'string' ? APP_VER : ''),
+      appBuild: (typeof APP_BUILD === 'string' ? APP_BUILD : ''),
+      counts: {
+        localStorage: n,
+        history: st.hist,
+        fav: st.fav,
+        sources: st.src,
+        liveSubs: st.sub,     /* 直播订阅（m3u 播放列表源） */
+        liveLinks: st.live    /* 直链播放条目 */
+      },
+      data: { localStorage: data }
+    };
+  }
+
+  /* ===================== 恢复忽略列表（b333）=====================
+     「恢复时忽略一些内容不恢复」：换手机时两台设备的配置不同，某些类目不该被
+     备份里的旧值覆盖（最常见的是播放源、外观）。
+
+     ⚠ 忽略必须同时作用于「删旧键」和「写新键」两步。applyBackup 是先清掉本地
+     同范围的键再逐键写回；如果只在写那步判忽略，被忽略的类目反而会被清空 ——
+     这正是最容易写错的地方。 */
+  var BACKUP_IGNORE_KEY = 'rmp_backup_ignore_v1';
+
+  var BACKUP_GROUPS = [
+    { id: 'history', label: '历史播放',    keys: ['sp_history_v1'] },
+    { id: 'fav',     label: '我的收藏',    keys: ['sp_fav_v1', 'sp_fav_tags_v1'] },
+    { id: 'profile', label: '个人资料',    keys: ['sp_profile_v1'] },
+    { id: 'sources', label: '播放源',      keys: ['sp_sources_v1', 'sp_cur_src_v1', 'sp_active_src_v1',
+                                                  'sp_builtin_off_v1', 'sp_cat_src_v1'] },
+    { id: 'live',    label: '直播 / 直链', keys: ['sp_live_v1', 'sp_live_sub_v1', 'sp_live_hist_v1'] },
+    { id: 'jump',    label: '跳转管理',    keys: [],
+      prefixes: ['pl_jump_v3:', 'pl_jump_v2:', 'pl_skip_v1:'] },
+    { id: 'theme',   label: '外观（主题/字体）', keys: ['rmp_theme_mode_v1', 'rmp_theme_color_v1',
+                                                  'rmp_font_family_v1', 'rmp_font_weight_v1', 'rmp_fs_user_v1'] },
+    { id: 'player',  label: '播放器设置',  keys: ['pl_gestures', 'pl_gest_open_v2', 'pl_auto_next',
+                                                  'pl_clock_pos', 'pl_scale_v1'] },
+    { id: 'misc',    label: '其它标记',    keys: ['rmp_disclaimer_v52', 'sp_keepalive_hint_v1',
+                                                  'upd_auto_last', 'pl_jump_migrated_v2'] }
+  ];
+
+  /** 一个键属于哪个分组（找不到返回 ''）。前缀类按前缀匹配。 */
+  function backupGroupOfKey(k){
+    if (!k) return '';
+    for (var i = 0; i < BACKUP_GROUPS.length; i++){
+      var g = BACKUP_GROUPS[i];
+      for (var j = 0; j < (g.keys || []).length; j++){ if (g.keys[j] === k) return g.id; }
+      for (var q = 0; q < (g.prefixes || []).length; q++){
+        if (k.indexOf(g.prefixes[q]) === 0) return g.id;
+      }
+    }
+    return '';
+  }
+
+  /** 读忽略集合：返回 { groupId: true }。 */
+  function backupIgnoreSet(){
+    var out = {};
+    try {
+      var arr = JSON.parse(localStorage.getItem(BACKUP_IGNORE_KEY) || '[]');
+      if (arr && arr.length !== undefined){
+        for (var i = 0; i < arr.length; i++) if (arr[i]) out[String(arr[i])] = true;
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  function saveBackupIgnoreSet(set){
+    var arr = [];
+    for (var k in set){ if (Object.prototype.hasOwnProperty.call(set, k) && set[k]) arr.push(k); }
+    try { localStorage.setItem(BACKUP_IGNORE_KEY, JSON.stringify(arr)); } catch (e) {}
+  }
+
+  /** 这个键在本次恢复中是否该跳过。 */
+  function backupKeyIgnored(k, set){
+    var g = backupGroupOfKey(k);
+    return !!(g && set && set[g]);
+  }
+
   /** 统计各类数据量，用于二级页展示 */
   function backupStats(){
     var hist = [], fav = [], src = [], live = [], sub = [];
@@ -8439,75 +8722,134 @@
     };
   }
 
-  /** 导出：组装 JSON 并交给原生 SAF 保存 */
-  function doExportBackup(){
-    if (typeof APP_VER === 'undefined'){ /* 版本号可能未就绪，忽略 */ }
-    var data = backupSlimSubs(backupCollectLS());
-    var n = 0;
-    for (var k in data) { if (Object.prototype.hasOwnProperty.call(data, k)) n++; }
-    if (!n){ setStatus('没有可导出的数据', true); return; }
+  /* ===================== 备份密码（b333）=====================
+     导出时设置、恢复时输入。刻意不做「记住密码」：
+       · Android Keystore 的密钥是设备绑定的，存下来也只在这台机上有效，
+         换台手机照样要重输；
+       · 多存一份就等于多一个泄露面（而备份里历史/收藏/订阅 URL 都在里面）。
+     密码短于 6 位一律拒绝：PBKDF2 也救不回一个 3 位密码。 */
+  var BACKUP_PWD_MIN = 6;
 
-    var st = backupStats();
-    var payload = {
-      app: BACKUP_APP,
-      format: BACKUP_FORMAT,
-      version: BACKUP_VERSION,
-      exportedAt: new Date().toISOString(),
-      appVersion: (typeof APP_VER === 'string' ? APP_VER : ''),
-      appBuild: (typeof APP_BUILD === 'string' ? APP_BUILD : ''),
-      counts: {
-        localStorage: n,
-        history: st.hist,
-        fav: st.fav,
-        sources: st.src,
-        liveSubs: st.sub,     /* 直播订阅（m3u 播放列表源） */
-        liveLinks: st.live    /* 直链播放条目 */
-      },
-      data: { localStorage: data }
-    };
+  /** 弹一个密码框。needConfirm=true 时要求输两次（导出）；errText 作为首行红字提示（恢复重试）。 */
+  function askBackupPassword(title, tip, needConfirm, onOk, errText){
+    var h = '<div class="srctip">' + tip + '</div>' +
+      '<div class="sf-field"><input id="bkPwd1" type="password" autocomplete="off" ' +
+        'placeholder="备份密码（至少 ' + BACKUP_PWD_MIN + ' 位）"></div>' +
+      (needConfirm
+        ? '<div class="sf-field"><input id="bkPwd2" type="password" autocomplete="off" placeholder="再输一次"></div>'
+        : '') +
+      /* 错误行不再套 .srctip —— srctip 自带底色+边框+padding，
+         没内容时就是一个空白圆角框，看着像「第三个输入框」，用户会去点它（点不动）。
+         现在是个无框的纯文字行，空的时候直接 display:none。 */
+      '<div id="bkPwdErr" style="color:#e05a5a;font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));' +
+        'line-height:1.7;min-height:0' + (errText ? '' : ';display:none') + '">' +
+        esc(errText || '') + '</div>';
+    openDlg(title, h, { buttons: [
+      { t: '取消', side: 'l', fn: function(){ closeDlg(); } },
+      { t: '确定', pri: true, side: 'r', fn: function(){
+          var e1 = document.getElementById('bkPwd1'), e2 = document.getElementById('bkPwd2');
+          var p1 = e1 ? String(e1.value || '') : '';
+          var p2 = e2 ? String(e2.value || '') : '';
+          var errEl = document.getElementById('bkPwdErr');
+          var showErr = function(msg){
+            if (!errEl) return;
+            errEl.textContent = msg;
+            errEl.style.display = '';
+          };
+          if (p1.length < BACKUP_PWD_MIN){
+            showErr('密码至少 ' + BACKUP_PWD_MIN + ' 位');
+            return;
+          }
+          if (needConfirm && p1 !== p2){
+            showErr('两次输入的密码不一致');
+            return;
+          }
+          closeDlg();
+          onOk(p1);
+      } }
+    ] });
+    /* 自动聚焦到第一个框，省一次点击 */
+    setTimeout(function(){
+      var e1 = document.getElementById('bkPwd1');
+      if (e1 && e1.focus) { try { e1.focus(); } catch (e) {} }
+    }, 60);
+  }
+
+  /** 导出：组装 payload → 密码 → 原生打包成 RMPBK1 → SAF 保存 */
+  function doExportBackup(){
+    var payload = buildBackupPayload();
+    if (!payload){ setStatus('没有可导出的数据', true); toastMsg('没有可导出的数据'); return; }
     var text;
     try { text = JSON.stringify(payload); } catch (e) {
-      setStatus('✗ 数据序列化失败', true); return;
+      setStatus('✗ 数据序列化失败', true); toastMsg('✗ 数据序列化失败'); return;
     }
-    var name = backupFileName();
-    var bridge = (window.AndroidApp && typeof window.AndroidApp.saveTextFile === 'function')
+    var bridge = (window.AndroidApp && typeof window.AndroidApp.packBackup === 'function')
       ? window.AndroidApp : null;
-    if (bridge){
-      try {
-        fileDlgMode = 'backup';
-        bridge.saveTextFile(name, text);
-        setStatus('正在打开保存位置选择…');
-        return;
-      } catch (e){ fileDlgMode = 'src'; }
+    if (!bridge || typeof bridge.saveBytesFile !== 'function'){
+      /* 浏览器兜底已移除：RMPBK1 需要原生 deflate + AES-GCM，且明文导出
+         会让历史/收藏明文落地 —— 宁可明确拒绝，也不悄悄降级成不加密的导出。 */
+      toastMsg('✗ 当前环境不支持加密备份导出');
+      return;
     }
-    /* 浏览器兜底：Blob 下载 */
+    askBackupPassword('导出加密备份',
+      '备份会被加密（AES-256-GCM，密钥由这个密码派生）。<br>' +
+      '<b>密码忘记后无法恢复</b>；密码不会保存在本机，请自行记好。',
+      true,
+      function(pwd){
+        var b64;
+        try { b64 = bridge.packBackup(text, pwd); }
+        catch (e) { toastMsg('✗ 打包失败：' + (e && e.message ? e.message : e)); return; }
+        if (!b64 || String(b64).indexOf('!ERR:') === 0){
+          toastMsg('✗ ' + String(b64 || '').replace(/^!ERR:/, '') || '打包失败');
+          return;
+        }
+        try {
+          fileDlgMode = 'backup';
+          bridge.saveBytesFile(backupFileName(), b64);
+          toastMsg('正在打开保存位置选择…');
+        } catch (e2){
+          fileDlgMode = 'src';
+          toastMsg('✗ 无法打开保存对话框：' + (e2 && e2.message ? e2.message : e2));
+        }
+      });
+  }
+
+  /** 选择备份文件：走原生 SAF，结果由 __rmpBackupFile(kind, payload, err) 接 */
+  function pickBackupFile(){
+    var bridge = (window.AndroidApp && typeof window.AndroidApp.pickBackupFile === 'function')
+      ? window.AndroidApp : null;
+    if (!bridge){
+      toastMsg('✗ 当前环境不支持选择文件');
+      return;
+    }
     try {
-      var blob = new Blob([text], { type: 'application/json' });
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement('a');
-      a.href = url; a.download = name;
-      document.body.appendChild(a); a.click(); document.body.removeChild(a);
-      setTimeout(function(){ try { URL.revokeObjectURL(url); } catch (e2) {} }, 4000);
-      setStatus('✓ 已下载 ' + name);
-    } catch (e3){
-      setStatus('✗ 当前环境不支持保存文件', true);
+      bridge.pickBackupFile();
+      toastMsg('请选择备份文件…');
+    } catch (e){
+      toastMsg('✗ 无法打开文件选择器');
     }
   }
 
-  /** 选择备份文件：走原生 SAF，结果由 __rmpFileText(fileDlgMode=backup) 接 */
-  function pickBackupFile(){
-    var bridge = (window.AndroidApp && typeof window.AndroidApp.pickTextFile === 'function')
-      ? window.AndroidApp : null;
-    if (bridge){
-      try {
-        fileDlgMode = 'backup';
-        bridge.pickTextFile();
-        setStatus('请选择备份文件…');
-        return;
-      } catch (e){ fileDlgMode = 'src'; }
+  /**
+   * 原生读回备份文件的回调（b333）。
+   *
+   * kind='rmpbk' → payload 是 base64 的加密包（要密码才能解）；
+   * kind='json'  → payload 是旧版明文备份文本，直接走老的导入路径；
+   * kind=''      → 取消或读取失败，err 是原因。
+   */
+  window.__rmpBackupFile = function(kind, payload, err){
+    if (kind === 'json'){
+      fileDlgMode = 'src';
+      doImportBackup(payload, null);
+      return;
     }
-    setStatus('✗ 当前环境不支持选择文件', true);
-  }
+    if (kind !== 'rmpbk'){
+      toastMsg('✗ ' + (err || '未读取到内容'));
+      return;
+    }
+    /* 解密 + 恢复走公共函数：密码错了会再弹一次密码框，不用重选文件 */
+    unlockArchiveAndImport(payload, '');
+  };
 
   /**
    * 导入：校验 → 二次确认 → 覆盖写入 → 强制重启提示。
@@ -8557,9 +8899,17 @@
       }
     } catch (e) {}
 
+    var _ign = backupIgnoreSet(), _ignLabels = [];
+    for (var _gi = 0; _gi < BACKUP_GROUPS.length; _gi++){
+      if (_ign[BACKUP_GROUPS[_gi].id]) _ignLabels.push(BACKUP_GROUPS[_gi].label);
+    }
     openDlg('导入备份',
       '<div class="srctip">将导入 <b>' + cnt + '</b> 项数据' +
         (when ? '（导出于 ' + esc(when) + '）' : '') + '。<br><br>' +
+        (_ignLabels.length
+          ? '<div style="margin-bottom:8px">按「恢复忽略列表」，以下类目会<b>跳过</b>（本机原样保留）：' +
+            esc(_ignLabels.join('、')) + '</div>'
+          : '') +
         '<span style="color:#e05a5a">这会覆盖当前全部数据（历史、收藏、源、设置等），操作不可撤销。</span>' +
         '<br><br>确定继续吗？</div>',
       { buttons: [
@@ -8570,18 +8920,23 @@
 
   /** 真正写入：先清同范围旧键，再逐键写回（值原样不解析） */
   function applyBackup(ls){
-    var okN = 0, failN = 0, k;
+    var okN = 0, failN = 0, skipN = 0, k;
+    /* b333：恢复忽略列表。忽略必须同时作用在「删」和「写」两步 ——
+       只在写那步判忽略，被忽略的类目会先被删掉且不再写回，等于清空。 */
+    var ign = backupIgnoreSet();
     /* 先移除当前同范围的键，避免「备份里没有、本机残留」造成混合状态 */
     try {
       var old = backupCollectLS();
       for (k in old){
         if (!Object.prototype.hasOwnProperty.call(old, k)) continue;
+        if (backupKeyIgnored(k, ign)) continue;      /* 被忽略：连删都不删 */
         try { localStorage.removeItem(k); } catch (e) {}
       }
     } catch (e) {}
     for (k in ls){
       if (!Object.prototype.hasOwnProperty.call(ls, k)) continue;
       if (backupExcluded(k)) continue;
+      if (backupKeyIgnored(k, ign)){ skipN++; continue; }
       try {
         localStorage.setItem(k, String(ls[k]));
         okN++;
@@ -8591,11 +8946,13 @@
     }
     if (okN === 0){
       setStatus('✗ 导入失败，数据未能写入', true);
+      toastMsg('✗ 导入失败，数据未能写入');
       return;
     }
     /* 强制提示重启：modal 无 ✕、只有「确定」，点击后软重启 */
     openDlg('导入完成',
       '<div class="srctip">已导入 <b>' + okN + '</b> 项数据' +
+        (skipN ? '（<b>' + skipN + '</b> 项按「恢复忽略列表」跳过，本机原样保留）' : '') +
         (failN ? '（<span style="color:#e05a5a">' + failN + ' 项写入失败</span>）' : '') +
         '。<br><br>需要重启 App 才能完成配置加载。</div>',
       { modal: true,
@@ -8619,35 +8976,941 @@
     try { location.reload(); } catch (e) {}
   }
 
+  /* ===================== WebDAV 备份 / 恢复（b333）=====================
+     设计要点（都是踩过或想清楚才写的）：
+       · 远端只有一个「自维护」的 manifest.json 记录文件清单，**不用 PROPFIND**
+         （各家 WebDAV 的 PROPFIND 字段差异大，而且 Android 的 HttpURLConnection
+         对非标准方法有限制；我们自己的 WebDavClient 用 OkHttp 能发，但没必要）。
+       · 文件名带设备名：多台手机各自写自己的文件，互不覆盖。
+       · 「仅保留最新备份」= 上传成功后按 manifest 删掉同设备的旧文件。
+       · 密码不落本机（每次输入）；WebDAV 的账号密码则存 RMPStore（Keystore 加密）。 */
+  var DAV_CFG_KEY = 'rmp_dav_cfg_v1';        /* {url,user,folder,device} 非敏感项 */
+  var DAV_PWD_STORE = 'dav_pass_v1';         /* 密码 → RMPStore（Keystore AES-GCM） */
+  var DAV_DEFAULT_FOLDER = 'raymaxplayer';
+  var BACKUP_KEEP_ONE_KEY = 'rmp_backup_keep_one_v1';
+
+  /** 默认设备名（型号，非法字符已由原生替换成下划线） */
+  function backupDeviceName(){
+    var b = '';
+    try {
+      if (window.AndroidApp && typeof window.AndroidApp.deviceName === 'function'){
+        b = String(window.AndroidApp.deviceName() || '');
+      }
+    } catch (e) {}
+    return b || 'device';
+  }
+
+  /** 文件名里允许的字符（与原生 BackupBridge.safeName 的白名单一致） */
+  function bkSafeName(s){
+    var t = String(s == null ? '' : s).replace(/[^A-Za-z0-9._-]/g, '_');
+    return t || 'device';
+  }
+
+  /** 备份文件名：raymaxplayer-backup-<设备>-<yyyyMMdd-HHmm>.rmpbk */
+  function backupFileNameFor(device){
+    var d = new Date(), p = function(n){ return (n < 10 ? '0' : '') + n; };
+    return 'raymaxplayer-backup-' + bkSafeName(device) + '-' +
+      d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' +
+      p(d.getHours()) + p(d.getMinutes()) + '.rmpbk';
+  }
+
+  function davCfg(){
+    var o = null;
+    try { o = JSON.parse(localStorage.getItem(DAV_CFG_KEY) || ''); } catch (e) { o = null; }
+    if (!o || typeof o !== 'object') o = {};
+    var dev = String(o.device || '').trim();
+    return {
+      url: String(o.url || ''),
+      user: String(o.user || ''),
+      folder: String(o.folder || DAV_DEFAULT_FOLDER).replace(/^\/+|\/+$/g, ''),
+      device: bkSafeName(dev || backupDeviceName())
+    };
+  }
+  function davSaveCfg(c){
+    try { localStorage.setItem(DAV_CFG_KEY, JSON.stringify({
+      url: String(c.url || '').trim(),
+      user: String(c.user || '').trim(),
+      folder: String(c.folder || DAV_DEFAULT_FOLDER).replace(/^\/+|\/+$/g, ''),
+      device: bkSafeName(c.device || backupDeviceName())
+    })); } catch (e) {}
+  }
+  /** 读 WebDAV 密码（存 RMPStore；桥不可用时返回 ''）。 */
+  function davPass(){
+    try {
+      if (window.RMPStore && typeof window.RMPStore.get === 'function'){
+        var r = String(window.RMPStore.get(DAV_PWD_STORE) || '');
+        if (r.indexOf('!ERR:') === 0) return '';
+        return r;
+      }
+    } catch (e) {}
+    return '';
+  }
+  function davPassSet(p){
+    try {
+      if (window.RMPStore && typeof window.RMPStore.put === 'function'){
+        var r = String(window.RMPStore.put(DAV_PWD_STORE, String(p == null ? '' : p)) || '');
+        return r.indexOf('!ERR:') !== 0;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  /* ---- 异步 WebDAV 调用（桥在原生，回调带 cbId 回来） ---- */
+  var davSeq = 0, davCbs = {};
+  window.__rmpDav = function(cbId, ok, payload){
+    var f = davCbs[cbId];
+    delete davCbs[cbId];
+    if (f){ try { f(!!ok, payload); } catch (e) {} }
+  };
+  function davCall(op, path, dataB64, cb){
+    var bridge = (window.RMPBackup && typeof window.RMPBackup.dav === 'function')
+      ? window.RMPBackup : null;
+    if (!bridge){ if (cb) cb(false, '当前环境不支持 WebDAV'); return; }
+    var cfg = davCfg();
+    if (!cfg.url.trim()){ if (cb) cb(false, '请先填写 WebDAV 地址'); return; }
+    var id = ++davSeq;
+    davCbs[id] = cb || function(){};
+    try {
+      bridge.dav(id, JSON.stringify({ url: cfg.url, user: cfg.user, pass: davPass() }),
+        op, path, dataB64 || '');
+    } catch (e){
+      delete davCbs[id];
+      if (cb) cb(false, 'WebDAV 调用失败');
+    }
+  }
+  /** 拼出远端路径（含子文件夹）。 */
+  function davPath(name){
+    var f = davCfg().folder;
+    return f ? (f + '/' + name) : name;
+  }
+
+  /* ---- base64 / UTF-8 转换（桥回传的都是 base64） ---- */
+  function bkTextToB64(t){
+    try {
+      var s = String(t == null ? '' : t);
+      if (window.TextEncoder){
+        var u8 = new TextEncoder().encode(s), bin = '';
+        for (var i = 0; i < u8.length; i++) bin += String.fromCharCode(u8[i]);
+        return btoa(bin);
+      }
+      return btoa(unescape(encodeURIComponent(s)));
+    } catch (e) { return ''; }
+  }
+  function bkB64ToText(b64){
+    try {
+      var bin = atob(String(b64 == null ? '' : b64));
+      if (window.TextDecoder){
+        var u8 = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        return new TextDecoder('utf-8').decode(u8);
+      }
+      return decodeURIComponent(escape(bin));
+    } catch (e) { return ''; }
+  }
+
+  /** 仅保留最新备份（本地每次覆盖同名文件，所以这个开关只影响 WebDAV 的旧文件）。 */
+  function backupKeepOnly(){
+    try { return localStorage.getItem(BACKUP_KEEP_ONE_KEY) === '1'; } catch (e) { return false; }
+  }
+
+  /** 时间戳 → "2026-12-16 14:30" */
+  function bkWhen(ts){
+    try {
+      var d = new Date(ts || 0);
+      if (isNaN(d.getTime())) return '';
+      var p = function(n){ return (n < 10 ? '0' : '') + n; };
+      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) +
+        ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    } catch (e) { return ''; }
+  }
+
+  /* ---- 本地备份（应用私有目录 backups/，由 RMPBackup 桥读写） ---- */
+  function bkLocal(){
+    return (window.RMPBackup && typeof window.RMPBackup.saveLocal === 'function')
+      ? window.RMPBackup : null;
+  }
+  function bkLocalList(){
+    var b = bkLocal();
+    if (!b) return [];
+    var raw = '';
+    try { raw = String(b.listLocal() || ''); } catch (e) { return []; }
+    if (raw.indexOf('!ERR:') === 0) return [];
+    try { return JSON.parse(raw) || []; } catch (e) { return []; }
+  }
+
+  /**
+   * 解密一个加密包并用它恢复（密码错了就再弹一次密码框，不丢文件）。
+   *
+   * @param b64     加密包（base64）
+   * @param errText 首行红字（重试时传上一次的失败原因）
+   */
+  function unlockArchiveAndImport(b64, errText){
+    var bridge = window.AndroidApp;
+    if (!bridge || typeof bridge.unpackBackup !== 'function'){
+      toastMsg('✗ 当前版本不支持解密备份');
+      return;
+    }
+    askBackupPassword('输入备份密码',
+      '这是一个加密备份（RMPBK1 / AES-256-GCM）。请输入导出时设置的密码。',
+      false,
+      function(pwd){
+        var json;
+        try { json = bridge.unpackBackup(b64, pwd); }
+        catch (e){ toastMsg('✗ 解密失败：' + (e && e.message ? e.message : e)); return; }
+        if (!json || String(json).indexOf('!ERR:') === 0){
+          unlockArchiveAndImport(b64, String(json || '解密失败').replace(/^!ERR:/, ''));
+          return;
+        }
+        doImportBackup(json, null);
+      },
+      errText);
+  }
+
+  /* ============ 备份：本地 + WebDAV（一次按钮，两个落地） ============ */
+
+  /**
+   * 备份/恢复结束后刷新「当前所在的那个页面」。
+   *
+   * <p>不能一律 renderMineBackup()：账号页（「我的 → 账号」）也调这两个流程，
+   * 那里调 renderMineBackup 会把备份与恢复页画到账号页上。
+   */
+  function bkRefresh(){
+    try {
+      if (typeof mineNav !== 'undefined' && mineNav === 'backup'){ renderMineBackup(); return; }
+      if (typeof mineNav !== 'undefined' && mineNav === 'account'
+          && typeof renderAccountPage === 'function'){ renderAccountPage(); return; }
+      renderMineBackup();
+    } catch (e) {}
+  }
+
+  /**
+   * 读云端「最近一次备份」：cb(errText, {name, at, device, bytes})。
+   * errText 非空 = 读不到（没配 WebDAV / 网络/鉴权失败）；errText 为空且 item= = 云端还没有备份。
+   */
+  function bkCloudInfo(cb){
+    var cfg = davCfg();
+    if (!cfg.url.trim()){ cb('未配置 WebDAV', null); return; }
+    davCall('get', davPath('manifest.json'), '', function(ok, payload){
+      if (!ok){ cb(String(payload || '读取失败'), null); return; }
+      var man = null;
+      try { man = JSON.parse(bkB64ToText(payload)); } catch (e) { man = null; }
+      if (!man || !man.files || !man.files.length){ cb('', null); return; }
+      var list = man.files.slice().sort(function(a, b){ return (b.at || 0) - (a.at || 0); });
+      cb('', list[0] || null);
+    });
+  }
+
+  function doBackupNow(){
+    var payload = buildBackupPayload();
+    if (!payload){ toastMsg('没有可备份的数据'); return; }
+    var text;
+    try { text = JSON.stringify(payload); }
+    catch (e){ toastMsg('✗ 数据序列化失败'); return; }
+
+    var app = window.AndroidApp;
+    if (!app || typeof app.packBackup !== 'function' || !bkLocal()){
+      toastMsg('✗ 当前环境不支持加密备份');
+      return;
+    }
+    var cfg = davCfg();
+    var useDav = !!cfg.url.trim();
+
+    askBackupPassword('备份',
+      (useDav ? '备份会<b>保存到本地并上传 WebDAV</b>' : '尚未配置 WebDAV，本次<b>只备份到本地</b>') +
+      '，并加密（AES-256-GCM，密钥由此密码派生）。<br>' +
+      '<b>密码忘记后无法恢复</b>，密码不保存在本机。',
+      true,
+      function(pwd){
+        var b64;
+        try { b64 = app.packBackup(text, pwd); }
+        catch (e){ toastMsg('✗ 打包失败：' + (e && e.message ? e.message : e)); return; }
+        if (!b64 || String(b64).indexOf('!ERR:') === 0){
+          toastMsg('✗ ' + (String(b64 || '').replace(/^!ERR:/, '') || '打包失败'));
+          return;
+        }
+        var name = backupFileNameFor(cfg.device);
+
+        /* 1) 本地（应用私有目录，同名覆盖 —— 所以本地永远只有最新一份） */
+        var lerr = '';
+        try { lerr = String(bkLocal().saveLocal(name, b64) || ''); }
+        catch (e){ lerr = '!ERR:本地备份失败'; }
+        var localOk = !lerr;
+        if (localOk) bkLocalPrune(name);     /* 「仅保留最新」时清掉本地旧文件 */
+
+        if (!useDav){
+          toastMsg(localOk ? ('✓ 已备份到本地「' + name + '」')
+                           : ('✗ 本地备份失败：' + String(lerr).replace(/^!ERR:/, '')));
+          bkRefresh();
+          return;
+        }
+        if (!localOk) toastMsg('本地备份失败，继续上传 WebDAV…');
+        toastMsg('正在上传 WebDAV…');
+        davUploadBackup(name, cfg, b64, localOk);
+      });
+  }
+
+  /** 上传：mkcol → put → 更新 manifest →（仅保留最新时）删旧文件。 */
+  function davUploadBackup(name, cfg, b64, localOk){
+    var done = function(ok, msg){
+      if (ok){
+        toastMsg(localOk ? ('✓ 已备份（本地 + WebDAV）') : ('✓ 已上传 WebDAV（本地失败）'));
+      } else {
+        toastMsg('✗ WebDAV：' + msg + (localOk ? '（本地备份已存）' : ''));
+      }
+      bkRefresh();
+    };
+    /* 建目录：已存在时服务端回 405，桥按成功处理（见 BackupBridge） */
+    davCall('mkcol', davPath(''), '', function(okM, msgM){
+      if (!okM){ done(false, '建目录失败：' + msgM); return; }
+      davCall('put', davPath(name), b64, function(okP, msgP){
+        if (!okP){ done(false, '上传失败：' + msgP); return; }
+        davUpdateManifest(name, cfg.device, b64 ? Math.floor(b64.length * 3 / 4) : 0,
+                         function(errM, delNames){
+          if (errM){ done(false, errM); return; }
+          if (!delNames || !delNames.length){ done(true, ''); return; }
+          /* 「仅保留最新」：逐条删旧文件（删失败不阻断成功提示，只报一条） */
+          var i = 0, fail = 0;
+          var next = function(){
+            if (i >= delNames.length){
+              done(true, '' + (fail ? ('（有 ' + fail + ' 个旧备份删除失败）') : ''));
+              return;
+            }
+            var nm = delNames[i++];
+            davCall('delete', davPath(nm), '', function(okD){ if (!okD) fail++; next(); });
+          };
+          next();
+        });
+      });
+    });
+  }
+
+  /**
+   * 更新远端 manifest.json。
+   * cb(errString|null, [待删的旧文件名])
+   */
+  function davUpdateManifest(name, device, bytes, cb){
+    davCall('get', davPath('manifest.json'), '', function(ok, payload){
+      var man = { v: 1, files: [], latest: {} };
+      if (ok){
+        var t = bkB64ToText(payload);
+        try {
+          var o = JSON.parse(t);
+          if (o && o.files && o.files.length !== undefined) man = o;
+        } catch (e) { /* 旧 manifest 坏了：当空的重建，别把这次备份也弄挂 */ }
+      }
+      if (!man.files) man.files = [];
+      if (!man.latest) man.latest = {};
+
+      var files = [], i;
+      for (i = 0; i < man.files.length; i++){
+        var f = man.files[i];
+        if (!f || !f.name || f.name === name) continue;   /* 同名去重 */
+        files.push(f);
+      }
+      files.push({ name: name, device: device, at: Date.now(), bytes: bytes || 0 });
+
+      var del = [];
+      if (backupKeepOnly()){
+        var kept = [];
+        for (i = 0; i < files.length; i++){
+          if (files[i].name !== name && files[i].device === device) del.push(files[i].name);
+          else kept.push(files[i]);
+        }
+        files = kept;
+      }
+      man.v = 1;
+      man.files = files;
+      man.latest[device] = name;
+      man.updatedAt = new Date().toISOString();
+
+      davCall('put', davPath('manifest.json'), bkTextToB64(JSON.stringify(man)),
+        function(okP, msgP){
+          if (!okP){ cb('manifest 写入失败：' + msgP, null); return; }
+          cb(null, del);
+        });
+    });
+  }
+
+  /* ============ 恢复：优先 WebDAV，长按/无 WebDAV 时用本地 ============ */
+
+  /**
+   * 通用「选一份备份」弹窗（云端 / 本地共用）。
+   *
+   * @param items  [{ name, sub, file }]；name 为主行，sub 为次行说明
+   * @param onPick 选中后的回调（已关掉弹窗）
+   *
+   * <p>为什么不直接点开就恢复：云端可能同时有本机和别的设备的备份，
+   * 「恢复最新一份」是猜的 —— 用户要比时间、看设备、可能想退回昨天的版本。
+   */
+  function bkPickDialog(title, tipHtml, items, onPick){
+    var h = '<div class="srctip">' + tipHtml + '</div><div id="bkPickList">';
+    for (var i = 0; i < items.length; i++){
+      var it = items[i];
+      h += '<div data-bki="' + i + '" style="padding:10px 2px;border-bottom:1px solid rgba(127,127,127,.22);cursor:pointer">' +
+        '<div style="font-size:13px;word-break:break-all">' + esc(it.name || '') +
+          (i === 0 ? ' <span style="font-size:11px;opacity:.7">· 最新</span>' : '') + '</div>' +
+        '<div style="font-size:12px;opacity:.65;margin-top:2px">' + esc(it.sub || '') + '</div>' +
+        '</div>';
+    }
+    h += '</div>';
+    openDlg(title, h, { buttons: [
+      { t: '取消', side: 'l', fn: function(){ closeDlg(); } }
+    ] });
+    var box = document.getElementById('bkPickList');
+    if (box) box.addEventListener('click', function(ev){
+      var n = ev.target;
+      while (n && n !== box && !(n.getAttribute && n.getAttribute('data-bki') != null)) n = n.parentNode;
+      if (!n || n === box) return;
+      var item = items[+n.getAttribute('data-bki')];
+      if (!item) return;
+      closeDlg();
+      onPick(item);
+    });
+  }
+
+  /** 下载云端某一份备份并走解密/恢复。 */
+  function bkRestoreFromCloud(name){
+    toastMsg('正在下载「' + name + '」…');
+    davCall('get', davPath(name), '', function(ok, payload){
+      if (!ok){
+        toastMsg('✗ 下载失败：' + payload);
+        /* 这一份可能已被删/被改名：把云端列表重新拉出来，用户不必再点一次「恢复」 */
+        doRestoreNow();
+        return;
+      }
+      unlockArchiveAndImport(payload, '');
+    });
+  }
+
+  /**
+   * 「恢复」按钮：列出 WebDAV 上的**全部**备份，由用户挑一份恢复。
+   * 没配 WebDAV / 云端读不到时退到本地列表（不会静默做别的）。
+   */
+  function doRestoreNow(){
+    var cfg = davCfg();
+    if (!cfg.url.trim()){ showLocalRestoreList('尚未配置 WebDAV，从本地备份恢复：'); return; }
+    toastMsg('正在读取云端备份列表…');
+    davCall('get', davPath('manifest.json'), '', function(ok, payload){
+      if (!ok){
+        showLocalRestoreList('云端读取失败（' + payload + '），改从本地备份恢复：');
+        return;
+      }
+      var man = null;
+      try { man = JSON.parse(bkB64ToText(payload)); } catch (e) { man = null; }
+      if (!man || !man.files || !man.files.length){
+        showLocalRestoreList('云端没有备份，改从本地备份恢复：');
+        return;
+      }
+      /* 按时间倒序：第一行标「最新」，但选哪份由用户决定 */
+      var list = man.files.slice().sort(function(a, b){ return (b.at || 0) - (a.at || 0); });
+      var items = [];
+      for (var i = 0; i < list.length; i++){
+        var f = list[i];
+        if (!f || !f.name) continue;
+        var sub = bkWhen(f.at);
+        if (f.device) sub += ' · ' + f.device;
+        if (f.bytes) sub += ' · ' + fmtBytes(f.bytes);
+        items.push({ name: f.name, sub: sub, file: f });
+      }
+      if (!items.length){
+        showLocalRestoreList('云端没有可用备份，改从本地备份恢复：');
+        return;
+      }
+      bkPickDialog('从云端恢复',
+        '云端共 <b>' + items.length + '</b> 份备份（按时间倒序）。选一份下载并恢复：' +
+        '<br><span style="color:#e05a5a">会覆盖当前全部数据（受「恢复忽略列表」约束）。</span>' +
+        '<br>只想从本地恢复：长按「恢复」按钮。',
+        items,
+        function(item){ bkRestoreFromCloud(item.name); });
+    });
+  }
+
+  /** 列出本地备份让用户选一个恢复（长按「恢复」/ 云端不可用时）。 */
+  function showLocalRestoreList(tip){
+    var arr = bkLocalList();
+    if (!arr.length){
+      toastMsg('本地还没有备份（先点一次「备份」）');
+      return;
+    }
+    /* 本地备份同名覆盖，所以通常只有一份（最新）。列表仍按通用弹窗渲染。 */
+    var items = [];
+    for (var i = 0; i < arr.length; i++){
+      var it = arr[i];
+      items.push({ name: it.name,
+                   sub: bkWhen(it.at) + ' · ' + fmtBytes(it.size || 0),
+                   file: it });
+    }
+    bkPickDialog('从本地备份恢复',
+      esc(tip || '选择一个本地备份恢复：') +
+      '<br><span style="color:#e05a5a">会覆盖当前全部数据（受「恢复忽略列表」约束）。</span>',
+      items,
+      function(item){
+        var b = bkLocal();
+        var b64 = '';
+        try { b64 = String(b.readLocal(item.name) || ''); } catch (e) { b64 = '!ERR:读取失败'; }
+        if (b64.indexOf('!ERR:') === 0){ toastMsg('✗ ' + b64.replace(/^!ERR:/, '')); return; }
+        unlockArchiveAndImport(b64, '');
+      });
+  }
+
+  /* ===================== 备份管理（b336）=====================
+     只做删除，不做重命名：云端重命名要走 WebDAV MOVE（Destination 头要拼绝对
+     URL、有些服务不对 `Overwrite` 语义买账、同名还会静默覆盖），删只要一个
+     DELETE，稳得多。 */
+
+  /* arm/armWhere：行内两步确认 —— 点「删除」后该行按钮变成「确认删除」，
+     再点一次才真删。不用确认弹窗：弹窗只有一个共享容器（dlgBodyEl），
+     盖掉列表再重开，用户会丢掉滚动位置和上下文。 */
+  var bkMgr = { cloud: null, err: '', ready: false, arm: '', armWhere: '' };
+
+  /* 弹窗容器是全 app 共享的一个（dlgBodyEl）：拉云端列表是异步的，
+     回调回来时这个弹窗可能已经关了、或者被别的弹窗占用了。
+     用这个标记 + bkMgrPaint 里的「弹窗是否还开着」双重判断，避免迟到
+     的重画把别人的弹窗内容冲掉。 */
+  var bkMgrView = '';
+
+  /** 打开「备份管理」弹窗：本地立刻能画，云端列表异步补上。 */
+  function bkOpenManager(){
+    bkMgrView = 'mgr';
+    bkMgr = { cloud: null, err: '', ready: false, arm: '', armWhere: '' };
+    openDlg('备份管理', bkMgrHtml(), { buttons: [
+      { t: '关闭', side: 'l', fn: function(){ bkMgrView = ''; closeDlg(); } }
+    ] });
+    bkMgrBind();
+    bkMgrLoadCloud();
+  }
+
+  /** 拉云端 manifest → 填 bkMgr.cloud → 重画。 */
+  function bkMgrLoadCloud(){
+    if (!davCfg().url.trim()){
+      bkMgr.ready = true; bkMgr.err = ''; bkMgr.cloud = [];
+      bkMgrPaint();
+      return;
+    }
+    davCall('get', davPath('manifest.json'), '', function(ok, payload){
+      if (!ok){
+        /* 404（远端不存在）= 云端还没备份过，不是错误 */
+        if (/远端不存在/.test(String(payload || ''))){ bkMgr.cloud = []; bkMgr.err = ''; }
+        else { bkMgr.cloud = []; bkMgr.err = String(payload || '读取失败'); }
+      } else {
+        var man = null;
+        try { man = JSON.parse(bkB64ToText(payload)); } catch (e) { man = null; }
+        bkMgr.cloud = (man && man.files) ? man.files.slice() : [];
+        bkMgr.cloud.sort(function(a, b){ return (b.at || 0) - (a.at || 0); });
+        bkMgr.err = '';
+      }
+      bkMgr.ready = true;
+      bkMgrPaint();
+    });
+  }
+
+  /** 只重画弹窗内容（不重新 openDlg，否则滚动位置和按钮都会重置）。 */
+  function bkMgrPaint(){
+    if (!dlgBodyEl) return;
+    if (bkMgrView !== 'mgr') return;   /* 弹窗内容已被换成别的（确认框） */
+    /* 也不能在弹窗已经关掉时重画：✕ / 点遮罩走的是 closeDlg()，不会回调我们，
+       bkMgrView 还是 'mgr'。这时如果又一个弹窗刚打开，迟到的重画会把它冲掉。 */
+    try { if (!dlgMaskEl || !dlgMaskEl.classList.contains('show')) return; } catch (e) {}
+    var keep = 0;
+    try { keep = dlgBodyEl.scrollTop || 0; } catch (e) {}
+    setHtml(dlgBodyEl, bkMgrHtml(), '10-sm-menu:bkMgr');
+    bkMgrBind();
+    try { dlgBodyEl.scrollTop = keep; } catch (e) {}
+  }
+
+  /**
+   * 一行：名字 + 说明 + 删除按钮。
+   *
+   * <p>样式走 .bk-mrow（pages.css）——不能写 class="ghost"：.ghost 只在
+   * `.setrow` 下有定义，弹窗内容里拿不到任何规则，会变成浏览器原生按钮。
+   */
+  function bkMgrRowHtml(where, name, sub, latest){
+    var safe = esc(name);
+    var armed = (bkMgr.arm === name && bkMgr.armWhere === where);
+    return '<div class="bk-mrow' + (armed ? ' armed' : '') + '">' +
+      '<div class="bk-mn">' +
+        '<div class="bk-mname">' + safe +
+          (latest ? '<span class="bk-mlatest">· 最新</span>' : '') + '</div>' +
+        '<div class="bk-msub">' + esc(sub || '') + '</div>' +
+      '</div>' +
+      (armed
+        ? '<button type="button" class="danger" data-bkdel="' + safe +
+            '" data-bkwhere="' + where + '">确认删除</button>'
+        : '<button type="button" class="danger" data-bkarm="' + safe +
+            '" data-bkwhere="' + where + '">删除</button>') +
+      '</div>';
+  }
+
+  function bkMgrHtml(){
+    var h = '<div id="bkMgrBox">';
+
+    /* ---- 云端 ---- */
+    h += '<div class="srctitle">云端（WebDAV）</div>';
+    if (!davCfg().url.trim()){
+      h += '<div class="perm-desc">未配置 WebDAV。填好「WebDAV 设置」后这里才能管理云端备份。</div>';
+    } else if (!bkMgr.ready){
+      h += '<div class="perm-desc">正在读取云端列表…</div>';
+    } else if (bkMgr.err){
+      h += '<div class="perm-desc" style="color:#e05a5a">读取云端失败：' + esc(bkMgr.err) + '</div>';
+    } else if (!bkMgr.cloud || !bkMgr.cloud.length){
+      h += '<div class="perm-desc">云端没有备份。</div>';
+    } else {
+      for (var i = 0; i < bkMgr.cloud.length; i++){
+        var f = bkMgr.cloud[i] || {};
+        var sub = bkWhen(f.at);
+        if (f.device) sub += ' · ' + f.device;
+        if (f.bytes) sub += ' · ' + fmtBytes(f.bytes);
+        h += bkMgrRowHtml('cloud', f.name || '', sub, i === 0);
+      }
+    }
+
+    /* ---- 本地 ---- */
+    var locals = bkLocalList();
+    h += '<div class="srctitle" style="margin-top:16px">本地</div>';
+    if (!locals.length){
+      h += '<div class="perm-desc">本地没有备份。</div>';
+    } else {
+      for (var j = 0; j < locals.length; j++){
+        var it = locals[j] || {};
+        h += bkMgrRowHtml('local', it.name || '',
+          bkWhen(it.at) + ' · ' + fmtBytes(it.size || 0), j === 0);
+      }
+    }
+
+    h += '<div class="perm-desc" style="margin-top:12px">删除不可恢复。' +
+      '云端删除会连清单一起更新（不会有对不上的残留）。</div>';
+    h += '</div>';
+    return h;
+  }
+
+  /** 点击代理：第一次点「删除」→ 该行变「确认删除」，第二次点才真删。 */
+  function bkMgrBind(){
+    var box = document.getElementById('bkMgrBox');
+    if (!box) return;
+    box.addEventListener('click', function(ev){
+      var n = ev.target, armEl = null, delEl = null;
+      while (n && n !== box){
+        if (n.getAttribute){
+          if (n.getAttribute('data-bkarm') != null){ armEl = n; break; }
+          if (n.getAttribute('data-bkdel') != null){ delEl = n; break; }
+        }
+        n = n.parentNode;
+      }
+      if (armEl){
+        bkMgr.arm = armEl.getAttribute('data-bkarm') || '';
+        bkMgr.armWhere = armEl.getAttribute('data-bkwhere') || '';
+        bkMgrPaint();
+        return;
+      }
+      if (delEl){
+        var nm = delEl.getAttribute('data-bkdel') || '';
+        var wh = delEl.getAttribute('data-bkwhere') || '';
+        bkMgr.arm = ''; bkMgr.armWhere = '';
+        bkMgrDoDelete(wh, nm);
+      }
+    });
+  }
+
+  function bkMgrDoDelete(where, name){
+    if (!name) return;
+
+    if (where === 'local'){
+      var b = bkLocal();
+      if (!b){ toastMsg('✗ 当前环境不支持本地备份'); return; }
+      var r = '';
+      try { r = String(b.deleteLocal(name) || ''); } catch (e) { r = '!ERR:删除失败'; }
+      if (r !== ''){ toastMsg('✗ ' + r.replace(/^!ERR:/, '')); bkMgrPaint(); return; }
+      toastMsg('已删除本地备份');
+      bkMgrLoadCloud();    /* 重画（顺带把云端那份也刷一遍，保持一致） */
+      bkRefresh();         /* 页面上的「本地 N 份」跟着变 */
+      return;
+    }
+
+    /* 云端：**先删文件，再从 manifest 摘掉**。
+       反了的话会出现「云上有文件、清单里没有」的孤儿 —— 界面上再也看不到它，
+       只能去网页版云盘手动删。 */
+    toastMsg('正在删除云端备份…');
+    davCall('delete', davPath(name), '', function(ok, payload){
+      var gone = ok || /远端不存在/.test(String(payload || ''));
+      if (!gone){
+        toastMsg('✗ 删除失败：' + payload);
+        bkMgrPaint();
+        return;
+      }
+      bkManifestRemove(name, function(err){
+        toastMsg(err ? ('✗ 文件已删，但云端清单没更新：' + err) : '已删除云端备份');
+        bkMgrLoadCloud();     /* 重新拉清单并重画 */
+        bkRefresh();          /* 页面上的份数也跟着变 */
+      });
+    });
+  }
+
+  /**
+   * 从云端 manifest 里摘掉一条（删文件成功后调用）。
+   * 同时修 latest[device]：它若指向被删的这份，改指向剩下的最新一条，没有就删键。
+   */
+  function bkManifestRemove(name, cb){
+    davCall('get', davPath('manifest.json'), '', function(ok, payload){
+      if (!ok){ cb(''); return; }     /* 没有清单 = 没什么要改的 */
+      var man = null;
+      try { man = JSON.parse(bkB64ToText(payload)); } catch (e) { man = null; }
+      if (!man || !man.files){ cb(''); return; }
+
+      var out = [], i;
+      for (i = 0; i < man.files.length; i++){
+        var f = man.files[i];
+        if (f && f.name !== name) out.push(f);
+      }
+      man.files = out;
+
+      if (man.latest){
+        for (var dev in man.latest){
+          if (!Object.prototype.hasOwnProperty.call(man.latest, dev)) continue;
+          if (man.latest[dev] !== name) continue;
+          var best = null;
+          for (i = 0; i < out.length; i++){
+            if (out[i].device === dev && (!best || (out[i].at || 0) > (best.at || 0))) best = out[i];
+          }
+          if (best) man.latest[dev] = best.name;
+          else delete man.latest[dev];
+        }
+      }
+      man.updatedAt = new Date().toISOString();
+
+      davCall('put', davPath('manifest.json'), bkTextToB64(JSON.stringify(man)),
+        function(okP, msgP){ cb(okP ? '' : (msgP || '写入失败')); });
+    });
+  }
+
+  /**
+   * 「仅保留最新备份」开启时，清掉本地同设备的旧文件。
+   *
+   * <p>为什么本地也要清：本地目录是应用私有的，用户既看不到也删不掉，
+   * 每备份一次就多一个文件（文件名带分钟级时间戳，不同名 → 不覆盖）→
+   * 只会一直涨。之前我把这个开关写成「只影响云端」，文案还写着「本地本来
+   * 就只有最新一份」，是错的。
+   */
+  function bkLocalPrune(keepName){
+    if (!backupKeepOnly()) return 0;
+    var b = bkLocal();
+    if (!b) return 0;
+    var arr = bkLocalList(), n = 0;
+    var pfx = 'raymaxplayer-backup-' + bkSafeName(davCfg().device) + '-';
+    for (var i = 0; i < arr.length; i++){
+      var nm = (arr[i] && arr[i].name) || '';
+      if (!nm || nm === keepName) continue;
+      if (nm.indexOf(pfx) !== 0) continue;     /* 只删本设备的，别动别的设备/别的文件 */
+      try { if (String(b.deleteLocal(nm) || '') === '') n++; } catch (e) {}
+    }
+    return n;
+  }
+
+  /** 「恢复忽略列表」弹窗：勾选要在恢复时跳过的类目。 */
+  function openBackupIgnoreDialog(){
+    var set = backupIgnoreSet();
+    var h = '<div class="srctip">勾选的类目在<b>恢复</b>时会被忽略：备份里的值不会写进来，' +
+      '本机现有的也不会被清除（换手机时不同配置用得上）。</div><div id="bkIgnoreBox">';
+    for (var i = 0; i < BACKUP_GROUPS.length; i++){
+      var g = BACKUP_GROUPS[i];
+      h += '<label style="display:flex;align-items:center;gap:10px;padding:9px 2px;' +
+        'border-bottom:1px solid rgba(127,127,127,.22)">' +
+        '<input type="checkbox" data-ig="' + g.id + '"' + (set[g.id] ? ' checked' : '') +
+        ' style="width:18px;height:18px;flex:0 0 auto">' +
+        '<span style="font-size:13px">' + esc(g.label) + '</span></label>';
+    }
+    h += '</div>';
+    openDlg('恢复忽略列表', h, { buttons: [
+      { t: '取消', side: 'l', fn: function(){ closeDlg(); } },
+      { t: '保存', pri: true, side: 'r', fn: function(){
+          var box = document.getElementById('bkIgnoreBox');
+          var next = {};
+          if (box){
+            var ins = box.querySelectorAll('input[data-ig]');
+            for (var j = 0; j < ins.length; j++){
+              if (ins[j].checked) next[ins[j].getAttribute('data-ig')] = true;
+            }
+          }
+          saveBackupIgnoreSet(next);
+          closeDlg();
+          renderMineBackup();
+          toastMsg('已保存恢复忽略列表');
+      } }
+    ] });
+  }
+
   /** 「备份与恢复」二级页 */
   function renderMineBackup(){
     var st = backupStats();
+    var cfg = davCfg();
+    var ign = backupIgnoreSet();
+    var ignN = 0;
+    for (var gi = 0; gi < BACKUP_GROUPS.length; gi++) if (ign[BACKUP_GROUPS[gi].id]) ignN++;
+    var locals = bkLocalList();
     var hasBridge = !!(window.AndroidApp
       && typeof window.AndroidApp.saveTextFile === 'function'
       && typeof window.AndroidApp.pickTextFile === 'function');
 
     setHtml(mineBodyEl, mineBackHtml('备份与恢复') +
-      '<div class="setrow"><span class="grow">导出备份</span>' +
-        '<button class="ghost" id="bkExport">导出</button></div>' +
-      '<div class="perm-desc">把全部本地数据保存为一个 JSON 文件，保存位置由你选择。' +
-        '不含下载的视频、下载记录与日志。' +
-        '直播订阅只存名称和地址，不含频道列表（恢复后会重新拉取）。</div>' +
-      '<div class="perm-desc">当前数据：历史 ' + st.hist + ' 条 · 收藏 ' + st.fav +
-        ' 部 · 源 ' + st.src + ' 个</div>' +
-      '<div class="perm-desc">直播订阅 ' + st.sub + ' 个 · 直链 ' + st.live + ' 条</div>' +
-      '<div class="perm-desc">跳转管理 ' + st.jump + ' 部</div>' +
-      '<div class="setrow"><span class="grow">导入备份</span>' +
-        '<button class="ghost danger" id="bkImport">选择文件</button></div>' +
-      '<div class="perm-desc">读取之前导出的备份文件，<b>覆盖</b>当前全部数据。' +
-        '导入完成后 App 会自动重启以加载新配置。</div>' +
-      (hasBridge ? '' :
-        '<div class="perm-desc" style="color:#e05a5a">当前环境不支持文件读写，' +
-        '导出将改为浏览器下载。</div>'), '10-sm-menu:1746');
 
-    var be = document.getElementById('bkExport');
-    if (be) be.addEventListener('click', function(){ doExportBackup(); });
-    var bi = document.getElementById('bkImport');
-    if (bi) bi.addEventListener('click', function(){ pickBackupFile(); });
+      /* ---- WebDAV 设置 ---- */
+      '<div class="srctitle">WebDAV 设置</div>' +
+      '<div class="srctip">填好下面四项即可把备份传到自己的云盘（坚果云等）。' +
+        '坚果云要用「<b>应用密码</b>」（网页「安全选项」里生成），不是登录密码。</div>' +
+      '<div class="sf-field"><label>WebDAV 地址</label>' +
+        '<input id="davUrl" type="url" autocomplete="off" placeholder="https://dav.jianguoyun.com/dav/" value="' +
+        esc(cfg.url) + '"></div>' +
+      '<div class="sf-field"><label>WebDAV 账号</label>' +
+        '<input id="davUser" type="text" autocomplete="off" placeholder="邮箱" value="' +
+        esc(cfg.user) + '"></div>' +
+      '<div class="sf-field"><label>WebDAV 密码</label>' +
+        '<input id="davPass" type="password" autocomplete="off" placeholder="' +
+        (davPass() ? '已保存（留空表示不修改）' : '应用密码') + '"></div>' +
+      '<div class="sf-field"><label>子文件夹</label>' +
+        '<input id="davFolder" type="text" autocomplete="off" placeholder="' + DAV_DEFAULT_FOLDER + '" value="' +
+        esc(cfg.folder) + '"></div>' +
+      '<div class="sf-field"><label>设备名称</label>' +
+        '<input id="davDevice" type="text" autocomplete="off" maxlength="24" value="' +
+        esc(cfg.device) + '"></div>' +
+      '<div class="sfbtns">' +
+        '<button class="pri" id="davSave">保存设置</button>' +
+        '<button id="davTest">测试连接</button></div>' +
+      '<div class="sf-hint" id="davHint">' + (cfg.url ? ('远端目录：' + esc(cfg.folder || DAV_DEFAULT_FOLDER) + '/') : '尚未配置 WebDAV（不配也能用本地备份）') + '</div>' +
+
+      /* ---- 备份与恢复 ---- */
+      '<div class="srctitle">备份与恢复</div>' +
+      '<div class="setrow"><span class="grow">备份</span>' +
+        '<span class="usub">本地 ' + locals.length + ' 份</span>' +
+        '<button class="ghost" id="bkNow">备份</button></div>' +
+      '<div class="perm-desc">本地 + WebDAV 一起备份（未配 WebDAV 时只存本地）。' +
+        '备份是加密的（.rmpbk / AES-256-GCM），每次要输密码，<b>忘记密码无法恢复</b>；' +
+        '源配置里的 Cookie / 令牌等请求头不进备份。</div>' +
+      '<div class="setrow"><span class="grow">恢复</span>' +
+        '<span class="usub">优先 WebDAV</span>' +
+        '<button class="ghost danger" id="bkRestore">恢复</button></div>' +
+      '<div class="perm-desc">点「恢复」会列出 <b>WebDAV 上的全部备份</b>（按时间倒序，' +
+        '标了设备名和大小），由你选一份下载恢复；<b>长按</b>「恢复」或云端不可用时' +
+        '则列出本地备份。恢复后需要重启 App。</div>' +
+      '<div class="setrow"><span class="grow">恢复忽略列表</span>' +
+        '<span class="usub">' + (ignN ? (ignN + ' 类被忽略') : '未忽略') + '</span>' +
+        '<button class="ghost" id="bkIgnore">管理</button></div>' +
+      '<div class="perm-desc">恢复时忽略一些内容不恢复，方便不同手机配置不同。</div>' +
+      '<div class="setrow"><span class="grow">备份管理</span>' +
+        '<span class="usub">云端 + 本地</span>' +
+        '<button class="ghost" id="bkMgr">管理</button></div>' +
+      '<div class="perm-desc">逐条删除云端 / 本地的备份（不可恢复）。</div>' +
+      '<div class="setrow"><span class="grow">仅保留最新备份</span>' +
+        '<button class="sw' + (backupKeepOnly() ? ' on' : '') + '" id="bkKeepOne" type="button" role="switch" ' +
+        'aria-checked="' + (backupKeepOnly() ? 'true' : 'false') + '"><i></i></button></div>' +
+      '<div class="perm-desc">开启后本地和云端都只保留本设备最新一份备份' +
+        '（旧的本地文件 / 云端文件都会被删掉）。关掉则两边都保留历史。</div>' +
+
+      /* ---- 文件导入导出（SAF，与上面两条路互补） ---- */
+      '<div class="setrow"><span class="grow">导出到文件</span>' +
+        '<button class="ghost" id="bkExport">导出</button></div>' +
+      '<div class="perm-desc">把加密备份（.rmpbk）存到你自己选的位置（可分享/拷到别处）。</div>' +
+      '<div class="setrow"><span class="grow">从文件导入</span>' +
+        '<button class="ghost danger" id="bkImport">选择文件</button></div>' +
+      '<div class="perm-desc">读取 .rmpbk（需输入当时设置的密码）或旧版明文 .json 备份，' +
+        '<b>覆盖</b>当前全部数据。</div>' +
+
+      '<div class="perm-desc">当前数据：历史 ' + st.hist + ' 条 · 收藏 ' + st.fav +
+        ' 部 · 源 ' + st.src + ' 个 · 直播订阅 ' + st.sub + ' · 直链 ' + st.live +
+        ' · 跳转管理 ' + st.jump + ' 部</div>' +
+      (hasBridge ? '' :
+        '<div class="perm-desc" style="color:#e05a5a">当前环境不支持文件读写（浏览器调试），' +
+        '导出/导入不可用。</div>'), '10-sm-menu:backup');
+
+    /* ---- 事件绑定 ---- */
+    var bind = function(id, fn){
+      var el = document.getElementById(id);
+      if (el) el.addEventListener('click', fn);
+    };
+
+    bind('davSave', function(){
+      var g = function(id){ var e = document.getElementById(id); return e ? String(e.value || '').trim() : ''; };
+      var pw = g('davPass');
+      var c = { url: g('davUrl'), user: g('davUser'), folder: g('davFolder'), device: g('davDevice') };
+      if (!c.url){ toastMsg('请填写 WebDAV 地址'); return; }
+      davSaveCfg(c);
+      if (pw){
+        if (!davPassSet(pw)){ toastMsg('✗ 密码保存失败'); return; }
+      }
+      toastMsg('已保存 WebDAV 设置');
+      renderMineBackup();
+    });
+
+    bind('davTest', function(){
+      var g = function(id){ var e = document.getElementById(id); return e ? String(e.value || '').trim() : ''; };
+      /* 先把界面上填的存下来再测 —— 否则用户填完直接点「测试连接」会发现没生效 */
+      var c = { url: g('davUrl'), user: g('davUser'), folder: g('davFolder'), device: g('davDevice') };
+      if (!c.url){ toastMsg('请填写 WebDAV 地址'); return; }
+      davSaveCfg(c);
+      var pw = g('davPass');
+      if (pw && !davPassSet(pw)){ toastMsg('✗ 密码保存失败'); return; }
+      var hint = document.getElementById('davHint');
+      if (hint) hint.textContent = '正在测试连接…';
+      toastMsg('正在测试连接…');
+      davCall('mkcol', davPath(''), '', function(ok, msg){
+        var h = document.getElementById('davHint');
+        if (ok){
+          if (h) h.textContent = '✓ 连接正常（目录 ' + davPath('') + '/ 已就绪）';
+          toastMsg('✓ WebDAV 连接正常');
+        } else {
+          if (h) h.textContent = '✗ 连接失败：' + msg;
+          toastMsg('✗ 连接失败：' + msg);
+        }
+      });
+    });
+
+    bind('bkNow', function(){ doBackupNow(); });
+    bind('bkIgnore', function(){ openBackupIgnoreDialog(); });
+    bind('bkMgr', function(){ bkOpenManager(); });
+
+    var rs = document.getElementById('bkRestore');
+    if (rs){
+      /* 长按 = 直接从本地备份恢复（「长按从本地恢复」）。
+         短按走云端。两者共用一个 click 处理，靠 lpFired 标记区分 ——
+         注册两个 listener（一个 capture 一个冒泡）来拦是拦不住的：
+         目标元素上的 listener 按注册顺序跑，capture 标志不改变这个顺序。 */
+      var lpTimer = null, lpFired = false;
+      var lpStart = function(){
+        lpFired = false;
+        if (lpTimer) clearTimeout(lpTimer);
+        lpTimer = setTimeout(function(){
+          lpTimer = null;
+          lpFired = true;
+          try { toastMsg('从本地备份恢复'); } catch (e) {}
+          showLocalRestoreList('从本地备份恢复：');
+        }, 550);
+      };
+      var lpCancel = function(){
+        if (lpTimer){ clearTimeout(lpTimer); lpTimer = null; }
+      };
+      rs.addEventListener('touchstart', lpStart);
+      rs.addEventListener('touchend', lpCancel);
+      rs.addEventListener('touchcancel', lpCancel);
+      rs.addEventListener('touchmove', lpCancel);
+      rs.addEventListener('mousedown', lpStart);
+      rs.addEventListener('mouseup', lpCancel);
+      rs.addEventListener('mouseleave', lpCancel);
+      rs.addEventListener('click', function(ev){
+        if (lpFired){ lpFired = false; if (ev) ev.preventDefault(); return; }
+        doRestoreNow();
+      });
+    }
+
+    var ko = document.getElementById('bkKeepOne');
+    if (ko) ko.addEventListener('click', function(){
+      var next = !backupKeepOnly();
+      try { localStorage.setItem(BACKUP_KEEP_ONE_KEY, next ? '1' : '0'); } catch (e) {}
+      ko.classList.toggle('on', next);
+      ko.setAttribute('aria-checked', next ? 'true' : 'false');
+      toastMsg(next ? '已开启：云端只保留最新一份备份' : '已关闭：云端保留历史备份');
+      renderMineBackup();
+    });
+
+    bind('bkExport', function(){ doExportBackup(); });
+    bind('bkImport', function(){ pickBackupFile(); });
   }
 
   /* 读一组列表规则（全空返回 null） */
@@ -8880,6 +10143,7 @@
           kind: 'movie', builtin: false, enabled: true, cats: {}, map: '',
           searchUrl: '', listUrl: '', detailUrl: '', baseUrl: '', headers: '',
           coverMode: 'rel', cvSearch: '', cvCat: '', cvDetail: '', cs: '', jsUnwrap: false,
+          minIntervalMs: 0,
           rs: null, rc: null, rd: null
         };
       }
@@ -8920,6 +10184,15 @@
       if (v2 === 'abs' || v2 === 'rel') item.cvCat = v2;
       var v3 = (importStr(s.cvDetail) || importStr(s.cvd)).toLowerCase();
       if (v3 === 'abs' || v3 === 'rel') item.cvDetail = v3;
+
+      /* 请求间隔：兼容长键 minIntervalMs 与 wire 短键 mi；夹到 0~60000（与表单 / 后端同一上限）。
+         以前没搬这一项 —— 导出里带着、导入后却归零，「限速防 403」等于白配。 */
+      var ivRaw = (s.minIntervalMs !== undefined && s.minIntervalMs !== null)
+        ? s.minIntervalMs : s.mi;
+      if (ivRaw !== undefined && ivRaw !== null && importStr(ivRaw) !== ''){
+        var iv = parseInt(importStr(ivRaw), 10);
+        if (!isNaN(iv)) item.minIntervalMs = Math.max(0, Math.min(60000, iv));
+      }
 
       if (isRule){
         /* JS 套壳还原开关：兼容长键 jsUnwrap 与 wire 短键 ju */
@@ -9180,10 +10453,13 @@
     if (newBox) oldBox.parentNode.replaceChild(newBox, oldBox);
   }
 
-  function renderSrcListOnly(){
+  function renderSrcListOnly(skipStats){
     /* 统计卡（全部/启用/停用/激活/自定义）随开关/筛选变化，只替换那一块，
-       搜索框保持原节点不动，输入焦点不丢。 */
-    refreshSrcStats();
+       搜索框保持原节点不动，输入焦点不丢。
+       b367（性能）：skipStats = 只是搜索词变了 —— 统计数（总数 / 启用 / 停用 /
+       激活）跟搜索无关，没道理每敲一个字就重建那 4 张统计卡（它们也带阴影，
+       重建就是一次重绘）。 */
+    if (!skipStats) refreshSrcStats();
     var box = document.getElementById('smListBox');
     if (box){ setHtml(box, srcListBoxHtml(), '11-sm-backup:402'); }
     /* 批量条在独立 fixed 宿主里，勾选/取消时重绘（事件在 renderSelBar 内就地绑定） */
@@ -9348,11 +10624,38 @@
       })(fltEls[f]));
     }
     bindSrcXsel();
+    /* b367（性能）：搜索框原来「每按一个键 = 整张列表重建一次」。
+       中文输入法组字（composition）期间每敲一个拼音字母都会触发 input 事件
+       —— "yingshi" 就是 7 次；每次都 innerHTML 重建整张列表（12 张卡 ≈ 190 个
+       节点）＋重新绑定约 50 个监听器，玻璃风格下新建的卡片还要各自重栅格化阴影。
+       而此刻键盘正在做上滑动画（adjustResize 每帧改窗口高度 → 整页重栅格），
+       两件事叠在一起就是用户看到的掉帧。
+       现在：组字期间完全不重绘（等 compositionend 一次性重建），
+       非组字输入按 120ms 合并 —— 停下来才重建一次。 */
     var se = document.getElementById('smSearch');
     if (se){
-      se.addEventListener('input', function(){
+      var smSearchTimer = 0, smComposing = false;
+      function smSearchLater(ms){
+        if (smSearchTimer) clearTimeout(smSearchTimer);
+        smSearchTimer = setTimeout(function(){
+          smSearchTimer = 0;
+          renderSrcListOnly(true);   /* true = 只有搜索词变了，统计卡不用重建 */
+        }, ms);
+      }
+      se.addEventListener('compositionstart', function(){ smComposing = true; });
+      se.addEventListener('compositionend', function(){
+        smComposing = false;
+        /* 这里必须自己也取一次值：Chromium 在 compositionend 之后通常还会再发一个
+           input，但个别 WebView 不发 —— 那就没有 input 去更新 smQuery，
+           列表会停在拼音上（探针模拟时踩到过）。 */
         smQuery = se.value || '';
-        renderSrcListOnly();
+        smSearchLater(0);
+      });
+      se.addEventListener('input', function(){
+        /* 状态立即跟上：整页重绘时输入框的 value 取自 smQuery，晚一步会跳回旧值 */
+        smQuery = se.value || '';
+        if (smComposing) return;     /* 组字中：等 compositionend 再重建 */
+        smSearchLater(120);
       });
     }
     /* b207：源类型已改为自定义下拉（隐藏 input + 按钮 + 浮层），
@@ -10404,13 +11707,17 @@ function drawerItemHtml(it, kind, showTags){
       return;
     }
 
-    var n = 0, html = '';
+    var n = 0, wcount = 0, html = '';
     for (var i = 0; i < favs.length; i++){
       var it = favs[i];
       /* 只列影视类：短剧走夸克链接，没有集数概念，无法检测更新 */
       if (!it || it.kind !== 'movie' || !it.mid) continue;
       n++;
       var on = epwatchIsWatching(it);
+      /* b339：勾选了几个 —— 一个都没勾时「立即检查更新」要禁用。
+         判据必须和 epwatchMaybeRun 里挑 todo 的判据一致（kind=movie 且 mid 非空），
+         这里已经在上面用同一条 continue 过滤过了，所以只数 on。 */
+      if (on) wcount++;
       var sub = it.sub || '';
       if (on && it.newEp > 0) sub = (sub ? sub + ' · ' : '') + '更新 ' + it.newEp + ' 集';
       else if (on && it.newEp < 0) sub = (sub ? sub + ' · ' : '') + '减少 ' + Math.abs(it.newEp) + ' 集';
@@ -10442,20 +11749,30 @@ function drawerItemHtml(it, kind, showTags){
       '<div class="perm-desc">勾选要追的剧，每次启动自动检查这些剧有没有新集' +
         '（6 小时内最多查一次，单次最多 ' + EPWATCH_MAX_PER_RUN + ' 部）。' +
         '取消勾选即停止检查该剧。</div>' +
-      '<div class="epw-bar"><button class="ghost" type="button" id="epwCheckNow">立即检查更新</button>' +
+      '<div class="epw-bar"><button class="ghost" type="button" id="epwCheckNow"' +
+        (wcount ? '' : ' disabled') + '>立即检查更新</button>' +
         '<span class="epw-barhint" id="epwLastRun"></span></div>' +
       '<div class="epw-list">' + html + '</div>', '11-sm-backup:epw');
 
     /* 上次检查时间：让用户知道「现在点立即检查」有没有意义、
-       也解释得清为什么刚才自动检查没跑（每天只跑一次）。 */
+       也解释得清为什么刚才自动检查没跑（每天只跑一次）。
+       b339：一条都没勾时按钮被禁用，这里同时说明原因 ——
+       否则一个灰掉的按钮没有任何解释，用户只会以为坏了。 */
     var lr = document.getElementById('epwLastRun');
     if (lr){
       var ts = epwatchLastRunAt();
-      lr.textContent = ts ? ('上次检查：' + fmtWhen(ts)) : '尚未检查过';
+      lr.textContent = wcount
+        ? (ts ? ('上次检查：' + fmtWhen(ts)) : '尚未检查过')
+        : '先在下方勾选要追的剧';
     }
     var ckBtn = document.getElementById('epwCheckNow');
     if (ckBtn){
       ckBtn.addEventListener('click', function(){
+        /* b339：禁用态本来就点不到，这里再挡一次 ——
+           epwatchMaybeRun 在清单为空时是「直接 return、不写时间戳」，
+           而下面的轮询是以「时间戳变了」作为完成信号的，
+           真被点到就会卡在「检查中…」整整 30 秒（用户看到的画面就是点了没反应）。 */
+        if (!epwatchEnabled()) return;
         ckBtn.disabled = true;
         ckBtn.textContent = '检查中…';
         /* epwatchMaybeRun 是异步串行链（最多 20 条 × 800ms ≈ 16 秒），
@@ -10517,13 +11834,22 @@ function drawerItemHtml(it, kind, showTags){
          右侧按钮文案随登录态变化：未登录显示「登录」并高亮（引导注册），
          已登录显示用户名，让用户一眼看到当前用哪个账号。
          账号状态由 acCurrentName() 提供（定义在 23-account.js）。 */
+      /* b352：设置项按「组」包成卡片（照参考图的分组）——
+         1) 账号 + 外观   2) 权限   3) 备份与恢复 + 存储占用
+         4) 追剧更新 + 后台保活 (+开屏/调试) + 跳转管理 + 播放器手势折叠框
+         分组只影响排版（.setgrp 负责卡片外壳，见 ui-rest.css）。 */
+      '<div class="setgrp">' +
       '<div class="setrow"><span class="grow">账号</span>' +
         '<span class="usub" id="setAccountState">' + esc(acSettingHint()) + '</span>' +
         '<button class="ghost" id="setOpenAccount">' + (acIsLoggedIn() ? '管理' : '登录') + '</button></div>' +
       '<div class="setrow"><span class="grow">外观</span>' +
         '<button class="ghost" id="setOpenTheme">查看</button></div>' +
+      '</div>' +
+      '<div class="setgrp">' +
       '<div class="setrow"><span class="grow">权限</span>' +
         '<button class="ghost" id="setOpenPerm">管理</button></div>' +
+      '</div>' +
+      '<div class="setgrp">' +
       /* 备份与恢复：导出/导入全部本地数据（不含视频、下载记录、日志） */
       '<div class="setrow"><span class="grow">备份与恢复</span>' +
         '<button class="ghost" id="setOpenBackup">管理</button></div>' +
@@ -10532,6 +11858,8 @@ function drawerItemHtml(it, kind, showTags){
       '<div class="setrow"><span class="grow">存储占用</span>' +
         '<span class="usub" id="setStoreState">' + fmtBytes(lsUsage().total) + '</span>' +
         '<button class="ghost" id="setOpenStore">查看</button></div>' +
+      '</div>' +
+      '<div class="setgrp">' +
       /* 追剧更新（b196）：取消总开关，改为「追剧清单」二级页入口。
          清单里有剧就自动检查（6 小时限流），清空即停止，不再需要单独开关。 */
       '<div class="setrow"><span class="grow">追剧更新</span>' +
@@ -10553,7 +11881,9 @@ function drawerItemHtml(it, kind, showTags){
         '<span class="usub" id="setDebugState">' + (debugMode ? '已开启' : '已关闭') + '</span>' +
         '<button class="sw' + (debugMode ? ' on' : '') + '" id="setDebug" type="button" role="switch" aria-checked="' + (debugMode ? 'true' : 'false') + '"><i></i></button></div>' +
       '<div class="setrow"><span class="grow">跳转管理</span>' +
-        '<span class="usub">' + jumpDramaCount() + ' 部</span>' +
+        /* b332：计数要给 id —— 在「跳转管理」浮层里清空后，这一行不会重绘，
+           没有 id 就没法原地刷新，用户会看到清空了的旧数字（refreshJumpCountLabel）。 */
+        '<span class="usub" id="setJumpCount">' + jumpDramaCount() + ' 部</span>' +
         '<button class="ghost" id="setJumpMgr">管理</button></div>' +
 
       "<div class='setfold gestfold" + (gestOpen ? " on" : "") + "' id='setGestFold'>" +
@@ -10568,6 +11898,7 @@ function drawerItemHtml(it, kind, showTags){
           gestRowHtml("rightV", "右侧上下滑") +
           gestRowHtml("longPress", "长按加速") +
         "</div>" +
+      "</div>" +
       "</div>", '11-sm-backup:1097');
 
     /* 账号 / 外观：二级页入口（b286：原 setOpenProfile 改为账号页） */
@@ -10869,6 +12200,27 @@ function drawerItemHtml(it, kind, showTags){
   var FONT_WEIGHT_KEY = 'rmp_font_weight_v1';
   /* 底部栏样式：flat=经典平铺（默认，与历史观感一致） / float=悬浮胶囊 */
   var TAB_STYLE_KEY = 'rmp_tab_style_v1';
+
+  /* 界面风格（b340）：clean=清爽卡片（默认，= 现在的界面）/ glass=液态玻璃
+     （css/ui-glass.css）。其余两项是「待做」占位（b357：赛博终端那版已按用户要求
+     撤下，位置留成「其他风格」；b361：新拟物那版也已按用户要求撤下），
+     选项在页面上置灰显示 —— 一旦选中了没有 CSS 的风格，
+     界面会静默退回 clean，用户会以为「点了没反应」。 */
+  var UI_STYLE_KEY = 'rmp_ui_style_v1';
+  var UI_STYLES = [
+    { key:'clean', name:'清爽卡片', todo:false },
+    { key:'glass', name:'液态玻璃', todo:false },
+    { key:'miuix', name:'Miuix 柔和质感', todo:true },
+    { key:'other', name:'其他风格', todo:true }
+  ];
+
+  /* 液态玻璃「性能模式」（b365）：'1' = 关掉全部磨砂（连固定栏也不 blur）。
+     默认关 —— 只有用户自己去「外观」里打开。
+     为什么用 localStorage 而不是只读 CSS：这一档要跟着「风格是不是 glass」
+     一起判断（clean 风格下这个开关根本不显示），判断只能由 JS 做。
+     写 HTML 属性时也由 JS 负责「开→setAttribute / 关→removeAttribute」，
+     见 applyUiStyle —— 属性选择器只看属性在不在，写 "0" 一样会命中。 */
+  var GLASS_LITE_KEY = 'rmp_glass_lite_v1';
 
   /* 预设主题色：brand 为主色，brand2 为渐变副色（比主色亮一档，保持原设计的斜向渐变观感） */
   var THEME_COLORS = [
@@ -11231,6 +12583,17 @@ function drawerItemHtml(it, kind, showTags){
     var k = themeGet(TAB_STYLE_KEY, 'flat');
     return (k === 'float') ? 'float' : 'flat';
   }
+
+  /* 界面风格（b340）：缺省 clean —— 老用户升级后界面完全不变。
+     未知值（比如以后删掉某个风格）一律回退 clean：data-ui 落到空值会让
+     ui-glass.css 里所有 html[data-ui="glass"] 规则失配，观感突然变回默认。 */
+  function uiStyleKey(){
+    var k = themeGet(UI_STYLE_KEY, 'clean');
+    for (var i=0;i<UI_STYLES.length;i++) if (UI_STYLES[i].key===k) return k;
+    return 'clean';
+  }
+  /* 性能模式（b365）：缺省关。任何非 '1' 的值都当关（老用户没有这个 key）。 */
+  function glassLiteOn(){ return themeGet(GLASS_LITE_KEY, '0') === '1'; }
   /* 样式落地只做一件事：给 body 挂/摘 tab-float。
      所有悬浮样式的 CSS 都写在 body.tab-float 前缀下，
      flat 模式下这些规则一条都不匹配 —— 这是「默认不变」的保证方式，
@@ -11368,6 +12731,22 @@ function drawerItemHtml(it, kind, showTags){
     } catch (e) {}
   }
 
+  /* 界面风格落地（b340）：只给 <html> 写一个 data-ui 属性。
+     风格样式全部写在 html[data-ui="glass"] 前缀下（css/ui-glass.css）；
+     clean 一条规则都不匹配 —— 与 tab-float 同一套「默认观感不变」的实现方式。
+     首帧也要在 index.html 的 prepaint 里读一次，否则启动会闪一帧默认皮肤。 */
+  function applyUiStyle(){
+    try { document.documentElement.setAttribute('data-ui', uiStyleKey()); } catch(e){}
+    /* 性能模式（b365）：和 data-ui 一起落地 —— 两者都是「风格」的一部分，
+       分成两处挂必然有一处会忘（index.html 的 prepaint 也得同步，见那边）。
+       关的时候必须 removeAttribute：CSS 侧是 [data-glass-lite] 属性选择器，
+       写 data-glass-lite="0" 一样会命中。 */
+    try {
+      if (glassLiteOn()) document.documentElement.setAttribute('data-glass-lite', '1');
+      else document.documentElement.removeAttribute('data-glass-lite');
+    } catch(e){}
+  }
+
   /** 清掉 syncTabFloatVars 写在元素上的内联变量（b235）。 */
   function clearTabFloatVars(){
     if (!tabbarEl) return;
@@ -11410,7 +12789,15 @@ function drawerItemHtml(it, kind, showTags){
     /* 同步 meta theme-color，让状态栏跟随，避免亮色下状态栏仍是黑的 */
     try {
       var mc = document.querySelector('meta[name="theme-color"]');
-      if (mc) mc.setAttribute('content', resolved === 'dark' ? '#0F1115' : '#F5F6F8');
+      /* b340：状态栏底色除了随明暗，还要随界面风格 —— 液态玻璃的底色
+         与默认的 #F5F6F8 / #0F1115 差很远，不改会在顶部露出一条不搭的色带。
+         与 index.html prepaint 里的两个值必须一致。 */
+      var uiK = uiStyleKey();
+      var isGlass = (uiK === 'glass');
+      var mcCol = resolved === 'dark'
+        ? (isGlass ? '#080B14' : '#0F1115')
+        : (isGlass ? '#E9EDFB' : '#F5F6F8');
+      if (mc) mc.setAttribute('content', mcCol);
     } catch(e){}
     /* 同步状态栏/导航栏图标明暗：深色主题用浅色图标，浅色主题用深色图标。
        缺了这一步，浅色主题下状态栏图标仍是白色，白底白字不可见。 */
@@ -11473,12 +12860,15 @@ function drawerItemHtml(it, kind, showTags){
     try { loadUserFonts(); } catch (e) {}
     applyFont();
     applyTabStyle();
+    /* b340：界面风格必须进这个总入口，否则设置了但重启后读不到 */
+    applyUiStyle();
   }
 
   /* ===== 安全区（状态栏/导航栏）高度注入 =====
      Android WebView 的 env(safe-area-inset-*) 支持不完整，常恒为 0。
      主界面是沉浸式布局，若顶部安全区为 0，内容会钻到状态栏底下与时间/电量重叠。
      这里从原生读真实高度写入 --sat/--sab，CSS 侧用 var(--sat,env(...)) 取值。 */
+  var _safeLast = '';
   function applySafeArea(){
     try {
       if (window.RMPTheme && typeof window.RMPTheme.systemBarInsets === 'function'){
@@ -11491,6 +12881,12 @@ function drawerItemHtml(it, kind, showTags){
           var v = parseInt(parts[i], 10);
           return isFinite(v) && v > 0 ? v : 0;
         }
+        /* b368（性能）：值没变就别写。往 :root 写自定义属性会让整份样式失效，
+           而键盘开合 / resize 时这个函数会被反复调到（见 22-footer.js 的合并定时器）
+           —— 安全区在键盘弹出时根本没变，写一遍等于白重算一次全页样式。 */
+        var key = num(0) + ',' + num(1) + ',' + num(2) + ',' + num(3);
+        if (key === _safeLast) return;
+        _safeLast = key;
         var st = document.documentElement.style;
         st.setProperty('--sat', num(0) + 'px');
         st.setProperty('--sab', num(1) + 'px');
@@ -11563,6 +12959,36 @@ function drawerItemHtml(it, kind, showTags){
            '<span class="tsw-nm">' + c.name + '</span></button>';
     }
     h += '</div></div>';
+
+    /* 界面风格（b340）：五项并列，未做的两项置灰 + 「待做」标。
+       只改材质不改布局 —— 底部栏的平铺/悬浮仍由「底部栏样式」那一项独立控制。 */
+    h += '<div class="tsec"><div class="ttitle">界面风格</div>' +
+      '<div class="tsel tsel-scroll">';
+    for (var si=0; si<UI_STYLES.length; si++){
+      var stl = UI_STYLES[si];
+      h += '<button type="button" class="topt' + (stl.key===uiStyleKey() ? ' on' : '') +
+           (stl.todo ? ' todo' : '') + '" data-tui="' + stl.key + '"' +
+           (stl.todo ? ' disabled' : '') + '>' + stl.name +
+           (stl.todo ? '<i class="topt-todo">待做</i>' : '') + '</button>';
+    }
+    /* 说明跟着选中的风格走（可选风格不止一种，一行静态文案说不了） */
+    var uiNote = {
+      clean: '清爽卡片：默认风格，白底卡片 + 柔和渐变底',
+      glass: '液态玻璃：半透明玻璃卡片 + 柔和渐变底，深色 / 浅色各一套'
+    };
+    h += '</div>' +
+      '<div class="tnote">' + (uiNote[uiStyleKey()] || uiNote.clean) + '</div></div>';
+
+    /* 性能模式（b365）：只给液态玻璃看 —— 这一档挂的规则全在
+       html[data-ui="glass"][data-glass-lite] 前缀下，clean 风格下开了也没意义，
+       所以干脆不显示，省得用户点了没反应（和「待做」那几项一个道理）。
+       b365 已经把卡片/控件的模糊删掉了（见 ui-glass.css §4/§5），
+       这里关掉的是剩下那 5 个固定层（底栏 / 顶栏 / 菜单 / 回到顶部 / 吸顶头）。 */
+    if (uiStyleKey() === 'glass'){
+      h += '<div class="tsec"><div class="ttitle">性能模式</div>' +
+        seg([{key:'0',name:'关'},{key:'1',name:'开'}], glassLiteOn() ? '1' : '0', 'data-tlite') +
+        '<div class="tnote">开启后关闭全部磨砂模糊，底色会提实一点；低端机 / 发热 / 省电时用</div></div>';
+    }
 
     /* 图标库（b230）：三选一，切换后需要重启才能全部生效 ——
        因为已渲染到 DOM 里的图标是字符串快照，不重绘就还是旧图。
@@ -11639,6 +13065,13 @@ function drawerItemHtml(it, kind, showTags){
       themeSet(THEME_COLOR_KEY, this.getAttribute('data-tcolor'));
       applyThemeColor(); renderMineTheme();
     });
+    bindAll('[data-tui]', function(){
+      /* 「待做」的两项带 disabled：本来就不会触发 click，这层判断是兜底 */
+      if (this.disabled) return;
+      themeSet(UI_STYLE_KEY, this.getAttribute('data-tui'));
+      /* applyTheme 顺带重写状态栏底色（随风格变），必须一起调 */
+      applyUiStyle(); applyTheme(); renderMineTheme();
+    });
     bindAll('[data-ticon]', function(){
       var k = this.getAttribute('data-ticon');
       if (k === iconSetKey()) return;          /* 点当前项不重启，避免误触 */
@@ -11648,6 +13081,11 @@ function drawerItemHtml(it, kind, showTags){
          不用 location.reload()：那样不会重新读 index.html，图标还是旧的。 */
       if (typeof restartApp === 'function'){ restartApp(); }
       else { try { location.reload(); } catch (e) {} }
+    });
+    bindAll('[data-tlite]', function(){
+      themeSet(GLASS_LITE_KEY, this.getAttribute('data-tlite'));
+      applyUiStyle();      /* 挂/摘 data-glass-lite，立即生效，不用重启 */
+      renderMineTheme();
     });
     bindAll('[data-ttab]', function(){
       themeSet(TAB_STYLE_KEY, this.getAttribute('data-ttab'));
@@ -11887,12 +13325,22 @@ function drawerItemHtml(it, kind, showTags){
        · 左「不同意」        -> 调用原生桥退出应用（桥缺失时逐级降级）
        · 右「同意・不再提示」 -> 记录本地豁免标记，后续启动不再弹出
      豁免标记带版本号（_v51），协议文案改动时可换 key 让老用户重新确认。 */
-  var DISCLAIMER_KEY = 'rmp_disclaimer_v51';
+  /* b339：改过协议文案必须同步升 key（_v51 → _v52）——
+     否则老用户本地存着 _v51 = '1'，永远看不到新条款。
+     这次改的是「六、隐私说明」（补上数据离开本机的三种操作）与
+     「五、侵权处理」（改成真实可达的联系地址），属于实质性变更。 */
+  var DISCLAIMER_KEY = 'rmp_disclaimer_v52';
   function disclaimerAcked(){
     try { return lsGet(DISCLAIMER_KEY) === '1'; } catch (e) { return false; }
   }
   function setDisclaimerAck(noMore){
-    try { if (noMore) lsSet(DISCLAIMER_KEY, '1'); } catch (e) {}
+    try {
+      if (!noMore) return;
+      lsSet(DISCLAIMER_KEY, '1');
+      /* b339：顺手清掉上一版的已读标记，别让旧 key 一直挂在本地存储里
+         （它已从备份键表里移除，留着只是垃圾；不清也不影响功能）。 */
+      localStorage.removeItem('rmp_disclaimer_v51');
+    } catch (e) {}
   }
   /* 「不同意」退出应用：优先 AndroidApp.exitApp()（Java 侧 finishAffinity）；
      桥未注入时降级 window.close()，再不行给出明确提示，避免看起来「点了没反应」。 */
@@ -11923,6 +13371,13 @@ function drawerItemHtml(it, kind, showTags){
     });
   }
 
+  /* ===================== 对外联系方式（b339）=====================
+     反馈 / 版权投诉的唯一对外通道。协议（第五、七条）与「关于」页共用这一处，
+     避免两处各写一个地址又对不上。
+     取的是本项目的公开发布仓库（应用内「检查版本更新」也是从这个仓库的 Releases 拉的，
+     见 AppBridge 的 UPDATE_API）。要换邮箱或别的入口，只改这一行。 */
+  var CONTACT_URL = 'https://github.com/cocolin000/Public_APK/issues';
+
   /* 用户协议与免责声明（通用草案，可按需替换文案） */
   function agreementHtml(){
     var h = '';
@@ -11934,12 +13389,31 @@ function drawerItemHtml(it, kind, showTags){
        + '不得将本应用用于任何侵权、违法或商业化用途；因使用本应用产生的法律后果由用户自行承担。';
     h += '<h4>四、免责条款</h4>本应用按“现状”提供，不对可用性、连续性、无错误或不含有害程序作任何承诺。'
        + '对于因使用或无法使用本应用而导致的任何直接或间接损失，开发者不承担责任。';
-    h += '<h4>五、侵权处理</h4>若权利人认为本应用展示的第三方链接侵犯其合法权益，'
-       + '请通过应用内「我的 → 错误日志」反馈入口通知开发者，核实后将尽快移除相关链接或下架相关播放源。';
-    h += '<h4>六、隐私说明</h4>本应用不收集、不上传任何个人身份信息，不含数据统计与广告 SDK；'
-       + '播放记录、收藏、播放源配置等数据仅保存在本机（本地存储），卸载应用即被清除。';
-    h += '<h4>七、协议变更</h4>本协议可能随版本更新调整，继续使用即视为接受变更后的条款。';
-    h += '<div class="osub">继续使用本应用即表示你已阅读并同意上述条款。</div>';
+    /* b339：这一条前后改过两次，都是因为它原来写的做不到：
+       ① 最初写「请通过应用内『我的 → 错误日志』反馈入口通知开发者」——那个入口
+          默认不显示，普通用户走不到，通道事实上不存在；
+       ② 改成「核实后将尽快移除相关链接或下架相关播放源」——本应用没有任何内置源，
+          也没有服务端，根本没有「播放源」可下架，等于对权利人许了个空诺。
+       现在按实际能力写：源由用户自己添加、存在本机，能停用/删除的是用户；
+       我们能做的只有「收到域名后，在后续版本里禁止添加它」。 */
+    h += '<h4>五、侵权处理</h4>本应用不内置任何影视源，也不提供、不托管任何音视频内容；'
+       + '播放源由用户自行添加并仅保存在本机，用户可在「源管理」中随时停用或删除。'
+       + '若权利人认为某一域名或播放源侵犯其合法权益，'
+       + '请通过「我的 → 关于 RayMaxPlayer → 反馈与侵权联系」提供的地址告知，'
+       + '本应用将在后续版本中禁止添加该域名。';
+    /* b339：原来说「数据仅保存在本机，卸载即被清除」—— 与实际不符：
+       WebDAV 备份会把整份数据上传到用户自己配的服务器、备份可导出成文件留在设备上、
+       保存图片会写进系统相册（卸载后仍在）。这里按「默认 + 用户主动发起的外传」分开写。 */
+    h += '<h4>六、隐私说明</h4>本应用不收集、不上传任何个人身份信息，不含数据统计与广告 SDK。'
+       + '播放记录、收藏、播放源配置等数据默认保存在本机（应用内部存储），卸载应用即被清除。<br>'
+       + '以下操作会让数据离开本机，且均由用户自行发起：'
+       + '将备份上传至用户自行配置的 WebDAV 服务器；将备份导出为文件保存至用户选择的位置；'
+       + '将图片保存到系统相册。上述数据不由本应用代为上传，其去向由用户自行决定。<br>'
+       + '账号与「云备份」在当前版本为本地模拟，账号及相关数据同样只保存在本机'
+       + '（详见「我的 → 账号」页说明）。';
+    h += '<h4>七、协议变更</h4>本协议可能随版本更新调整，继续使用即视为接受变更后的条款；'
+       + '条款有实质变更时，应用会在下次启动时重新弹出本协议供用户确认。';
+    h += '<div class="osub">用户继续使用本应用，即视为已阅读并同意上述条款。</div>';
     return h;
   }
 
@@ -11950,14 +13424,23 @@ function drawerItemHtml(it, kind, showTags){
        + '<div class="kv"><span class="k">版本</span><span class="v">' + appVerShort() + '</span></div>'
        + '<div class="kv"><span class="k">包名</span><span class="v">com.RayMaxPlayer.app</span></div>'
        + '<div class="kv"><span class="k">构建类型</span><span class="v">' + esc(appBuildTypeText()) + '</span></div>'
-       + '<div class="kv"><span class="k">功能简介</span><span class="v">短剧 / 影视榜单聚合播放、多播放源自定义与管理、DLNA 投屏</span></div>';
+       /* b339：原本文案写「短剧 / 影视榜单聚合播放」，这两块早在短剧入口下线时就没了
+          （见 13-paging.js 的「短剧/榜单客户端切片逻辑已随入口移除」）。改成当前真实功能。 */
+       + '<div class="kv"><span class="k">功能简介</span><span class="v">影视搜索与片库分类、' +
+         '多播放源自定义与管理、直播 / 直链订阅、DLNA 投屏、离线下载缓存</span></div>';
     h += '<h4>开源组件</h4>本应用在实现中使用了以下开源项目，谨向作者与社区致谢：';
+    /* b339：清单按 app/build.gradle 的 implementation 对齐补齐。
+       原来漏了 OkHttp / Jsoup / JsonPath 三个主力依赖（源解析与网络全靠它们），
+       却列了 org.json —— 它只是 testImplementation（单测替 android.jar 的空桩），
+       运行时用的是 Android 平台自带的 org.json，不算我们引入的组件。 */
     h += '<ul>'
+       + '<li>OkHttp (com.squareup.okhttp3) —— HTTP 客户端，源解析与下载请求</li>'
+       + '<li>Jsoup (org.jsoup) —— HTML 解析，网页源（CSS 选择器规则）用</li>'
+       + '<li>JsonPath (com.jayway.jsonpath) —— JSON 取值，接口源（JsonPath 规则）用</li>'
        + '<li>jUPnP (org.jupnp) —— UPnP/DLNA 协议栈，用于投屏设备发现与媒体控制</li>'
        + '<li>Jetty (org.eclipse.jetty) —— 内嵌 HTTP 服务，用于 UPnP 描述与事件回调</li>'
        + '<li>Servlet API (javax.servlet) —— Java Servlet 规范接口</li>'
        + '<li>SLF4J (org.slf4j) —— 日志门面</li>'
-       + '<li>org.json —— JSON 解析与生成</li>'
        + '<li>desugar_jdk_libs (Android) —— Java 8+ 语言特性兼容支持</li>'
        + '<li>霞鹜文楷 LXGW WenKai (LXGW) —— 内置中文字体（可选），SIL Open Font License 1.1</li>'
        + '</ul>';
@@ -11977,13 +13460,31 @@ function drawerItemHtml(it, kind, showTags){
     h += '<h4>免责声明</h4>本应用为第三方聚合工具，不提供、不存储、不托管任何音视频内容；'
        + '所有影视信息与播放地址均来自互联网第三方公开接口，版权归原网站及权利人所有。'
        + '请勿将本应用用于任何商业或侵权用途。';
-    h += '<h4>反馈</h4><div class="osub">如遇播放异常或版权问题，可通过「我的 → 错误日志」'
-       + '复制报错信息并反馈给开发者。</div>';
+    /* b339：给一个真实可达的联系方式。
+       原来这里（以及免责协议第五、七条）只写了一个默认不显示的入口，
+       普通用户走不到 —— 协议里承诺的「侵权处理」通道事实上不存在。 */
+    h += '<h4>反馈与侵权联系</h4>'
+       + '<div class="osub">播放异常、功能建议、版权投诉都请走这里：<br>'
+       + '<b>' + esc(CONTACT_URL) + '</b><br>'
+       + '反馈版权问题时请附上涉事域名或源地址。本应用不内置任何播放源，'
+       + '源由用户自行添加并保存在本机，可在「源管理」中停用或删除；'
+       + '希望本应用禁止添加某域名，也可在此告知。</div>';
     return h;
   }
 
   function openAgreement(){ openDlg('用户协议与免责声明', agreementHtml()); }
-  function openAbout(){ openDlg('关于 RayMaxPlayer', aboutHtml()); }
+  function openAbout(){
+    /* b339：联系方式放在正文里只能看不能点（弹窗是 WebView 里的普通 HTML，
+       点 <a href> 会把整个应用页面导航走），所以另给一个复制按钮。 */
+    openDlg('关于 RayMaxPlayer', aboutHtml(), {
+      buttons: [
+        { t: '复制联系方式', side: 'l', fn: function(){
+          elogCopy(CONTACT_URL, '已复制联系方式');
+        } },
+        { t: '知道了', side: 'r', pri: true }
+      ]
+    });
+  }
 
   loadProfile();
 
@@ -12515,6 +14016,11 @@ function drawerItemHtml(it, kind, showTags){
            只 seek 不会重新拉数据（实测：跳分片日志显示「跳到 2426.8s」但仍 rs=2 卡死）。
            必须重设 src + load() 让服务端从头开始喂这一段。 */
         var lu = '';
+        /* b339：这里原本直接写 br.playUrl(...)，但 tryPtsJump() 内没有 br ——
+           ReferenceError 被外层 catch 吞掉，lu 恒为 ''，于是「本地缓存卡住后
+           重设 src 自救」这条分支永远走不到（静默失效，日志里什么都看不到）。
+           tsc --checkJs 报的 TS2304 "Cannot find name 'br'" 抓到了它。 */
+        var br = dlBridge();
         try { lu = br.playUrl(dlCurId) || ''; } catch (e2){ lu = ''; }
         if (lu){
           videoEl.src = lu + (lu.indexOf('?') >= 0 ? '&' : '?') + 'r=' + Date.now();
@@ -14654,7 +16160,16 @@ function drawerItemHtml(it, kind, showTags){
     if (kb === kbShift) return;                /* 无变化不写样式，避免反复重排 */
     kbShift = kb;
     try {
-      document.documentElement.style.setProperty('--kb-shift', kb + 'px');
+      /* b368（性能）：--kb-shift 只有 body.tab-float 那三条 padding 规则在读
+         （pages.css:1038 / 1050 / 1482）。平铺模式没有任何选择器读它，但往
+         :root 写自定义属性会让整份样式失效 —— 而原生桥是跟着
+         WindowInsetsAnimation 逐帧推高度的（window.__kbNative），
+         键盘动画期间就是每帧一次全量样式重算。
+         平铺模式不写；kb-open / kb-pre 仍然照旧（平铺也靠它隐藏底栏）。 */
+      if (document.body && document.body.classList &&
+          document.body.classList.contains('tab-float')){
+        document.documentElement.style.setProperty('--kb-shift', kb + 'px');
+      }
       if (document.body && document.body.classList) {
         document.body.classList.toggle('kb-open', kb > 0);
         /* b85：键盘确认收起（从有占位回到无占位）—— 预藏 kb-pre 必须一起撤，
@@ -14706,14 +16221,24 @@ function drawerItemHtml(it, kind, showTags){
     var vv = window.visualViewport;
     var vh = (vv && vv.height) ? Math.round(vv.height) : (window.innerHeight || 0);
     var vt = (vv && typeof vv.offsetTop === 'number') ? Math.max(0, Math.round(vv.offsetTop)) : 0;
-    var root = document.documentElement;
-    if (root && root.style && vh){
-      root.style.setProperty('--vvh', vh + 'px');
-      root.style.setProperty('--vvt', vt + 'px');
-    }
     var layoutH = window.innerHeight || vh;
     var kbdOpen = (layoutH - vh) > 100;   // 布局视口比可视区高出一截 = 软键盘占位
+    /* b368（性能）：--vvh / --vvt 只有播放器那三个 .pl-jump 浮层在读（player.css）。
+       键盘开合时 visualViewport 的 resize 是逐帧派发的，而往 :root 写自定义属性
+       会让整份样式失效 —— 在「源管理搜索」这种不在播放器里的页面上，这两个变量
+       没有任何选择器读它，等于每帧白掉一次全量样式重算。
+       只在播放器打开时才写（openJump → bindVvSync → syncVvVars，值会立即补上）。 */
+    var inPlayer = false;
+    try { inPlayer = !!(playerEl && playerEl.classList && playerEl.classList.contains('show')); } catch (e) {}
+    if (inPlayer){
+      var root = document.documentElement;
+      if (root && root.style && vh){
+        root.style.setProperty('--vvh', vh + 'px');
+        root.style.setProperty('--vvt', vt + 'px');
+      }
+    }
     kbSync(vh, layoutH);                  // b84：同步底栏随键盘下沉/复位
+    if (!inPlayer) return;
     // 播放器内的三个浮层（进度跳转 / 投屏 / 跳转管理）共用 .pl-jump，统一挂 .kbd
     try {
       var panels = document.querySelectorAll('.pl-jump');
@@ -15104,6 +16629,15 @@ function drawerItemHtml(it, kind, showTags){
   function jumpDramaCount(){
     try { return listJumpNames().length; } catch (e) { return 0; }
   }
+  /* b332：把设置页那一行的「N 部」同步过来。
+     设置页是一次性渲染的（renderMineSetting），跳转管理浮层只是盖在它上面，
+     清空/删除后不会重绘那一行 —— 以前关掉浮层回去，数字还是清的。
+     所有改动路径（整剧清空 / 清空该源 / 删单条）都会走 renderJumpAdmin，
+     所以在它里面统一刷一次即可覆盖全部路径。 */
+  function refreshJumpCountLabel(){
+    var el = document.getElementById('setJumpCount');
+    if (el) el.textContent = jumpDramaCount() + ' 部';
+  }
   function invalidateJumpCache(sk){
     __store.set('autoJumpFired', {});
     if (jumpCacheKey === sk){
@@ -15127,6 +16661,7 @@ function drawerItemHtml(it, kind, showTags){
     return n;
   }
   function renderJumpAdmin(){
+    refreshJumpCountLabel();
     var names = listJumpNames();
     var total = 0, srcCnt = 0;
     for (var t = 0; t < names.length; t++){ total += names[t].count; srcCnt += names[t].groups.length; }
@@ -15788,7 +17323,8 @@ function drawerItemHtml(it, kind, showTags){
       else if (act === 'auto') toggleAutoNext();
     });
   }
-  plMaskEl.addEventListener('click', maskClick(closeDrawer));
+  /* 选集抽屉（含播放页的线路/剧集列表）点遮罩即收 —— 传 true 越过全局闸门，见 00-head 的 maskClick */
+  plMaskEl.addEventListener('click', maskClick(closeDrawer, true));
   plDrawerCloseEl.addEventListener('click', closeDrawer);
 
   function closePlayer(){
@@ -15932,6 +17468,10 @@ function drawerItemHtml(it, kind, showTags){
       renderSrcMgr();
       return true;
     }
+    /* 分类页：源切换下拉列表打开时，返回键先收起下拉（b362）。
+       与上面源管理页那几行同一个道理 —— 浮层开着时返回键不该一路退回首页；
+       catSrcMenuClose 是幂等的，只在真的开着时才重绘宿主。 */
+    if (curTab === 'cat' && catSrcMenuOn){ catSrcMenuClose(); return true; }
     /* 源管理页：表单/导入导出 → 源列表 */
     if (curTab === 'src' && smMode !== 'list'){
       /* b210：编辑表单有未保存修改时，先弹确认并消费掉这次返回键。
@@ -16842,6 +18382,8 @@ function drawerItemHtml(it, kind, showTags){
     mask.className = 'blurb-mask';
     var box = document.createElement('div');
     box.className = 'blurb-box';
+    /* 同 pwd-box：浮在遮罩上的面板要给玻璃风格一个钩子（ui-glass.css §7c） */
+    box.dataset.surface = 'sheet';
     var head = document.createElement('div');
     head.className = 'blurb-head';
     var title = document.createElement('div');
@@ -19346,7 +20888,9 @@ function drawerItemHtml(it, kind, showTags){
     var mask = document.createElement('div');
     mask.id = 'peakPwdMask';
     mask.className = 'pwd-mask';
-    setHtml(mask, '<div class="pwd-box">' +
+    /* data-surface="sheet"：玻璃风格靠这一个钩子给「浮在遮罩上的面板」换材质
+       （白纸 + 黑系 fill，见 ui-glass.css §7c）。漏了它就是玻璃下变回灰的。 */
+    setHtml(mask, '<div class="pwd-box" data-surface="sheet">' +
       '<div class="pwd-t">请输入访问密码</div>' +
       '<input class="pwd-in" id="peakPwdInput" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" maxlength="32" placeholder="请输入密码">' +
       '<div class="pwd-ops"><button class="ghost" id="peakPwdCancel">取消</button>' +
@@ -20883,6 +22427,11 @@ function drawerItemHtml(it, kind, showTags){
            '<button class="ac-btn sync" id="acBackupSync" type="button">' +
              icon('refresh') + '<span>从云端同步到本地</span></button>' +
            '<div class="ac-last" id="acLastBackup">—</div>' +
+           /* b335：上面那 7 行只是计数摘要，实际备份收的是全部本地数据
+              （含主题/播放器设置/直链等）。这句同时说明恢复是覆盖式的，
+              「同步」这个名字容易让人以为只合并不覆盖。 */
+           '<div class="ac-last">云端备份是加密的 .rmpbk；' +
+             '「从云端同步到本地」会<b>覆盖</b>本机数据（可在备份与恢复里设忽略项）</div>' +
          '</div>';
 
     /* 退出登录 */
@@ -20934,52 +22483,45 @@ function drawerItemHtml(it, kind, showTags){
     var editBtn = document.getElementById('acEditBtn');
     if (editBtn) editBtn.addEventListener('click', function(){ acOpenProfileEditor(); });
 
-    accountCall('backupInfo', {}, function(res){
+    /* b335：这两个按钮改走 **WebDAV 云备份**（加密 .rmpbk）。
+       之前它们打的是账号那套本地 mock（accountCall backupUpload/backupSync，
+       快照塞在 SecureStore 的 ac_cloud_v1 里）—— 名字叫云备份，其实没上过云。
+       现在和「设置 → 备份与恢复」共用同一套流程与同一份云端文件（含 manifest），
+       所以在任一入口备份，另一入口都能看到、都能选。 */
+    bkCloudInfo(function(err, latest){
       var el = document.getElementById('acLastBackup');
       if (!el) return;
-      if (res.ok && res.data && res.data.exists){
-        el.textContent = '上次备份：' + acFmtTime(res.data.at);
-      } else {
-        el.textContent = '尚未备份过';
+      if (err){
+        el.textContent = (err.indexOf('未配置') === 0)
+          ? '未配置 WebDAV（到「备份与恢复」里填写）'
+          : '读取云端失败（' + err + '）';
+        return;
       }
+      el.textContent = latest
+        ? ('上次备份：' + bkWhen(latest.at) + (latest.device ? ' · ' + latest.device : ''))
+        : '尚未备份过';
     });
 
     var up = document.getElementById('acBackupUp');
     if (up) up.addEventListener('click', function(){
-      var label = up.textContent;
-      up.disabled = true;
-      up.textContent = '备份中…';
-      accountCall('backupUpload', {}, function(res){
-        up.disabled = false;
-        setHtml(up, icon('update') + '<span>立即备份到云端</span>', '23-account:upbtn');
-        if (!res.ok){ toastMsg(res.message || '备份失败'); return; }
-        var el = document.getElementById('acLastBackup');
-        if (el) el.textContent = '上次备份：' + acFmtTime(res.data.at);
-        toastMsg('已备份到云端');
-      });
+      if (!davCfg().url.trim()){
+        toastMsg('尚未配置 WebDAV：到「设置 → 备份与恢复」里填写');
+        return;
+      }
+      /* 不在这里改按钮文案/禁用：密码框是模态的，取消后没人回调，
+         改了就再也转不回来（曾经踩过）。doBackupNow 自己会弹框、报结果。 */
+      doBackupNow();
     });
 
-    /* b288：云同步 —— 把云端备份「合并」进本地。
-       与「备份」是反方向，所以单独一个按钮，且必须二次确认：
-       合并会往本地写入数据，虽然不删东西，但用户需要知道会多出内容。 */
+    /* 恢复：列出云端全部备份，用户选一份 → 下载 → 输入密码 → 覆盖恢复。
+       覆盖前还有一次确认（doImportBackup 里），并受「恢复忽略列表」约束。 */
     var syncBtn = document.getElementById('acBackupSync');
     if (syncBtn) syncBtn.addEventListener('click', function(){
-      /* 先探一次云端有没有备份，没有就不必弹确认框 */
-      accountCall('backupInfo', {}, function(info){
-        if (!info.ok){ toastMsg(info.message || '查询云端备份失败'); return; }
-        if (!info.data || !info.data.exists){
-          toastMsg('云端还没有备份，请先点「立即备份到云端」');
-          return;
-        }
-
-        var when = acFmtTime(info.data.at);
-        /* b290：给出两种冲突策略让用户选。
-           为什么必须让用户选而不能替他决定：
-             · 「以本地为准」适合「我在本机改过收藏标签/跳转点，别被旧备份冲掉」
-             · 「以云端为准」适合「这台设备是新的/被我搞乱了，想拉回线上状态」
-           两种语义真实存在，猜错会悄悄改掉用户数据，所以必须显式选择。 */
-        acOpenSyncDialog(when, syncBtn);
-      });
+      if (!davCfg().url.trim()){
+        toastMsg('尚未配置 WebDAV：到「设置 → 备份与恢复」里填写');
+        return;
+      }
+      doRestoreNow();
     });
 
     var out = document.getElementById('acLogout');
@@ -21257,113 +22799,13 @@ function drawerItemHtml(it, kind, showTags){
     toastMsg('资料已更新');
   }
 
-  /* 云同步完成后的收尾（b288）。
-     难点：同步动的是 localStorage，但各页面的内存态（userProfile、
-     源列表、订阅列表等）还停留在旧值，必须逐个重新加载 + 重绘，
-     否则用户看到的是「同步成功了但界面没变」。 */
-  /* 云同步的模式选择弹框（b290）。
-     用单选样式让用户明确选「重复数据以谁为准」，默认选中本地优先 ——
-     保守选项作为默认值，选错也不容易造成「本地数据被覆盖」。 */
-  function acOpenSyncDialog(when, syncBtn){
-    /* 当前选中的策略，弹框内可切换 */
-    var prefer = 'local';
-
-    var h = '<div style="line-height:1.7">' +
-      '云端备份时间：<b>' + esc(when) + '</b><br><br>' +
-      '<div style="margin-bottom:10px;font-weight:700">重复数据以谁为准？</div>' +
-      '<div class="ac-pick" id="acPickLocal">' +
-        '<div class="ac-pick-t">以本地为准<em>（推荐）</em></div>' +
-        '<div class="ac-pick-d">本机已有的条目保持原样，只用云端补齐缺失的部分</div>' +
-      '</div>' +
-      '<div class="ac-pick" id="acPickCloud">' +
-        '<div class="ac-pick-t">以云端为准</div>' +
-        '<div class="ac-pick-d">同一条数据用云端版本覆盖本机，适合本机数据被改乱时</div>' +
-      '</div>' +
-      '<div style="margin-top:12px;color:var(--sub);font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));line-height:1.7">' +
-        '无论选哪种，<b>本地独有的数据都不会被删除</b>，只会新增或按上面的规则覆盖重复项。' +
-      '</div>' +
-    '</div>';
-
-    openDlg('从云端同步', h, {
-      buttons: [
-        { t:'取消', side:'l', fn:function(){ closeDlg(); } },
-        { t:'开始同步', pri:true, side:'r', fn:function(){
-            closeDlg();
-            if (syncBtn){
-              syncBtn.disabled = true;
-              setHtml(syncBtn, '<span>同步中…</span>', '21z-account:syncing');
-            }
-            accountCall('backupSync', { confirm:true, prefer:prefer }, function(res){
-              if (syncBtn){
-                syncBtn.disabled = false;
-                setHtml(syncBtn, icon('refresh') + '<span>从云端同步到本地</span>', '21z-account:syncbtn');
-              }
-              if (!res.ok){ toastMsg(res.message || '同步失败'); return; }
-              acAfterSync(res.data);
-            });
-          } }
-      ]
-    });
-
-    /* 选项切换：只换 class，不重绘整个弹框（重绘会丢滚动位置） */
-    function paint(){
-      var a = document.getElementById('acPickLocal');
-      var b = document.getElementById('acPickCloud');
-      if (a) a.className = 'ac-pick' + (prefer === 'local' ? ' on' : '');
-      if (b) b.className = 'ac-pick' + (prefer === 'cloud' ? ' on' : '');
-    }
-    var elLocal = document.getElementById('acPickLocal');
-    if (elLocal) elLocal.addEventListener('click', function(){ prefer = 'local'; paint(); });
-    var elCloud = document.getElementById('acPickCloud');
-    if (elCloud) elCloud.addEventListener('click', function(){ prefer = 'cloud'; paint(); });
-    paint();
-  }
-
-  function acAfterSync(data){
-    var stat = (data && data.stat) || {};
-    var addedTotal = 0, updatedTotal = 0, parts = [];
-    for (var k in stat){
-      if (!Object.prototype.hasOwnProperty.call(stat, k)) continue;
-      /* b290：统计结构从「数字」改成 {added, updated}，以便区分
-         「新增了几条」和「覆盖了几条」—— 用户选了「以云端为准」时，
-         看到「覆盖 5 条」才知道自己有本地数据被换掉了。 */
-      var v = stat[k];
-      var nAdd = (typeof v === 'number') ? v : (v && v.added) || 0;
-      var nUpd = (typeof v === 'object' && v) ? (v.updated || 0) : 0;
-      addedTotal += nAdd;
-      updatedTotal += nUpd;
-      if (nAdd > 0 || nUpd > 0){
-        var label = k;
-        for (var i = 0; i < ACCOUNT_SYNC_ITEMS.length; i++){
-          if (ACCOUNT_SYNC_ITEMS[i].key === k){ label = ACCOUNT_SYNC_ITEMS[i].label; break; }
-        }
-        var seg = label;
-        if (nAdd > 0) seg += ' 新增' + nAdd;
-        if (nUpd > 0) seg += (nAdd > 0 ? '、' : ' ') + '覆盖' + nUpd;
-        parts.push(seg);
-      }
-    }
-
-    /* 1. 昵称头像可能被改了 → 重新加载并刷新「我的」页头部 */
-    try { if (typeof loadProfile === 'function') loadProfile(); } catch (e) {}
-
-    /* 2. 播放源：源码里每次都是 lsGet(SRC_LIST_KEY) 实时读（见 07-subscribe:1707、
-          10-sm-menu:1923），没有内存缓存，所以不需要显式「重新加载」。
-          订阅列表同理（loadLiveSubs 只做规范化，重跑一次也无害）。 */
-    try { if (typeof loadLiveSubs === 'function') loadLiveSubs(); } catch (e) {}
-
-    /* 3. 收藏 / 历史数量变化会影响「我的」页副标题 */
-    try { if (typeof renderProfile === 'function') renderProfile(); } catch (e) {}
-
-    /* 4. 重绘当前账号页，卡片与各项条数同步更新 */
-    renderAccountPage();
-
-    if (parts.length > 0){
-      toastMsg('同步完成：' + parts.join('；'));
-    } else {
-      toastMsg('同步完成：本地已是最新，无需变更');
-    }
-  }
+  /* b335：这里原来放着两个函数 —— 云同步的模式选择弹框（acOpenSyncDialog）
+     与同步后的页面收尾（acAfterSync），是「从云端同步到本地」那套合并式同步的 UI。
+     现在账号页那两个按钮改走 WebDAV 云备份（加密 .rmpbk），
+     恢复 = 选一份云端备份覆盖恢复，走 10-sm-menu.js 里的 doRestoreNow()；
+     原来那套「合并 + 冲突策略选择」的交互随之没有入口，故删除。
+     账号 mock 的 backupUpload/backupSync/backupInfo 接口仍留在 acLocalDispatch 里
+     （账号后端接真实服务器时是现成的接口形状），只是当前没有 UI 入口。 */
 
   /* ===================== 签到（b293）=====================
      点「我的」页头部右侧的「签到」按钮 → 弹框显示一张随机图片
@@ -21579,14 +23021,6 @@ function drawerItemHtml(it, kind, showTags){
     }, 30000);   /* 30 秒一次，跨零点最多延迟半分钟，开销可忽略 */
   }
 
-  function acFmtTime(ts){
-    try {
-      var d = new Date(ts);
-      var p = function(n){ return (n < 10 ? '0' : '') + n; };
-      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) +
-        ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
-    } catch (e) { return '—'; }
-  }
   /* ===== 返回顶部悬浮按钮：滚动超过阈值才出现，点击平滑回到顶部 ===== */
   var toTopEl = document.getElementById('toTop');
   if (toTopEl){
@@ -21709,12 +23143,25 @@ function drawerItemHtml(it, kind, showTags){
      稍后再取一次；同时监听视口变化，覆盖转屏/折叠/键盘弹出等场景。 */
   setTimeout(applySafeArea, 120);
   setTimeout(applySafeArea, 600);
-  window.addEventListener('resize', function(){ setTimeout(applySafeArea, 60); });
+  /* b368（性能）：键盘开合时 adjustResize 逐帧改窗口高度 → resize 逐帧派发。
+     原写法「每来一次 resize 就 setTimeout(applySafeArea, 60)」没有 clearTimeout，
+     一次键盘动画（~300ms、十几帧）能排出十几个定时器，动画结束后它们依次执行 ——
+     每个都往 :root 写 4 个自定义属性 → 整份样式失效一次（× 十几个）。
+     合并成：最后一个 resize 之后 60ms 才跑一次。 */
+  var _rsSafeT = 0;
+  window.addEventListener('resize', function(){
+    if (_rsSafeT) clearTimeout(_rsSafeT);
+    _rsSafeT = setTimeout(function(){ _rsSafeT = 0; applySafeArea(); }, 60);
+  });
   window.addEventListener('orientationchange', function(){ setTimeout(applySafeArea, 220); });
   /* 悬浮胶囊栏的宽度是按栏宽反推的，视口一变就必须重算：
      转屏/分屏/折叠屏展开后栏宽改变，不重算会留出空隙或撑破。
      延迟取值是因为 resize 事件在布局稳定前就会触发，太早读到旧宽度。 */
-  window.addEventListener('resize', function(){ setTimeout(syncTabFloatVars, 80); });
+  var _rsTabT = 0;
+  window.addEventListener('resize', function(){
+    if (_rsTabT) clearTimeout(_rsTabT);
+    _rsTabT = setTimeout(function(){ _rsTabT = 0; syncTabFloatVars(); }, 80);
+  });
   window.addEventListener('orientationchange', function(){ setTimeout(syncTabFloatVars, 240); });
 
   /* ===== 启动末步：免责协议（b51）=====

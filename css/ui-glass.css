@@ -1,0 +1,566 @@
+/* ===== ui-glass.css =====
+   界面风格「液态玻璃」 —— b346 起以参考稿（浅色液态玻璃 spec）为准。
+
+   ⚠️ 以后改这一份时：先看参考稿的 token，再改对应的 --glass-* / 面板变量；
+      不要直接在这里写死颜色（颜色统一在 §1/§2 的变量里，改一处全局生效）。
+
+   为什么单独一个文件而不是改 base.css 的变量：
+     base.css 里的 :root / html[data-theme="dark"] 是「唯一真源」，被 4 个风格共用。
+     风格是正交轴（data-ui），不是主题（data-theme）的取值。
+
+   三条原则：
+     1) 全部选择器带 html[data-ui="glass"] 前缀 —— clean 模式下一条都不匹配，
+        「默认观感零改动」靠选择器不命中保证，而不是靠 JS 撤销样式。
+     2) 先换变量（--panel/--line/--fill-* 被全站 300+ 处引用），再补组件级规则。
+     3) 顺序：本文件在 <link> 里排最后 —— 与 base.css 的 html[data-theme] 特异性
+        相同（都是 0,1,1），靠后加载才能赢。
+
+   ---- 参考稿 token → 本文件变量 对照表 ----
+     --text #475569          → --sub / --txt-mid（我们的「正文」）
+     --text-strong #334155   → --text / --txt-strong（标题、输入内容）
+     --text-muted rgba(71,85,105,.72) → --txt-dim
+     --accent #06c7d4        → var(--brand)（app 里主色是用户可选的 6 个主题色，
+                               参考稿的青色就是「选中青色主题」时的样子）
+     --card-bg rgba(255,255,255,.34)  → --panel / --glass-bg
+     --input-bg rgba(255,255,255,.32) → --glass-input-bg
+     --nav-bg rgba(255,255,255,.30)   → --panel-a-99（.tabbar 用它）
+     --white-border rgba(255,255,255,.78) → --line / --glass-bd
+     --inner-highlight rgba(255,255,255,.88) → --glass-sh 里的 inset 层
+     --soft-shadow rgba(120,130,180,.18) → --glass-sh 的第一层
+     --radius-card 30px / --radius-control 23px  → **不采用**
+                               参考稿比默认 UI 风格圆得多，用户要求「跟默认一样」。
+                               所以玻璃**不给组件改圆角**：各组件沿用 base.css/
+                               pages.css 里的原值（分类页 .card = 14px，.sm-card 13，
+                               .ditem/.hitem 12，.sm-chip 16，.topt 10 …）。
+                               唯一的例外是 §7b 那两处形状（顶栏下圆角 / 底栏上圆角），
+                               那是**玻璃专属**的，默认风格里不加。
+   参考稿的 px（68px 输入框 / 22px 字号）是它的演示尺度，app 沿用自己原来的
+   尺寸（44px 输入框 / 15px 字），只搬颜色、材质、圆角。 */
+
+/* ===================== 1. 变量（浅色） ===================== */
+html[data-ui="glass"]{
+  --bg:#E8F5FF;                       /* 参考稿线性渐变的起点色（渐变在 §3） */
+
+  --text:#334155;                     /* --text-strong */
+  --sub:#475569;                      /* --text */
+  --txt-strong:#334155;
+  --txt-mid:#475569;
+  --txt-dim:rgba(71,85,105,.72);      /* --text-muted */
+
+  --panel:rgba(255,255,255,.34);      /* --card-bg */
+  --panel2:rgba(255,255,255,.28);
+  --line:rgba(255,255,255,.78);       /* --white-border */
+  --mine-line:rgba(255,255,255,.78);
+
+  /* 顶栏原本是纯色渐变，会把 body 的柔光盖住 —— 换成极淡的白色高光 */
+  --header-grad:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,0));
+
+  /* --panel-a-99 只被 .tabbar（平铺 + 悬浮胶囊）引用 → 就是参考稿的 --nav-bg */
+  --panel-a-99:rgba(255,255,255,.30);
+  --panel-a-94:rgba(255,255,255,.42); --panel-a-95:rgba(255,255,255,.44);
+  --panel-a-96:rgba(255,255,255,.46); --panel-a-97:rgba(255,255,255,.48);
+  --panel2-a-86:rgba(255,255,255,.28); --panel2-a-94:rgba(255,255,255,.34);
+
+  /* 叠层填充：默认主题是「黑色半透明」，铺在柔光渐变底上会发灰发脏 */
+  --fill-04:rgba(255,255,255,.34); --fill-05:rgba(255,255,255,.38);
+  --fill-055:rgba(255,255,255,.40); --fill-06:rgba(255,255,255,.42);
+  --fill-07:rgba(255,255,255,.44); --fill-08:rgba(255,255,255,.52);
+  --fill-09:rgba(255,255,255,.55); --fill-10:rgba(255,255,255,.58);
+  --fill-12:rgba(255,255,255,.64); --fill-14:rgba(255,255,255,.68);
+  --fill-16:rgba(255,255,255,.72); --fill-18:rgba(255,255,255,.76);
+  --fill-20:rgba(255,255,255,.80); --fill-22:rgba(255,255,255,.83);
+  --fill-24:rgba(255,255,255,.86); --fill-28:rgba(255,255,255,.89);
+  --fill-34:rgba(255,255,255,.92);
+  --fill-1:rgba(120,145,205,.16); --fill-2:rgba(120,145,205,.26);
+
+  --c-22262F:#E4EAFA; --c-3D4350:#A9B2C8;
+
+  /* ---- 玻璃四件套（照参考稿）----
+     参考稿只有四层，比 b343 那版（7 层切面）干净：
+       底色 .34 / 白描边 .78 / 斜向反光 / 三层阴影（软影 + 顶部内高光 + 底部弱反光） */
+  --glass-bg:rgba(255,255,255,.34);        /* --card-bg */
+  --glass-input-bg:rgba(255,255,255,.32);  /* --input-bg */
+  --glass-bd:rgba(255,255,255,.78);        /* --white-border */
+  --glass-sheen:linear-gradient(135deg,
+      rgba(255,255,255,.48), rgba(255,255,255,.10) 42%, transparent 68%);
+  /* b365（性能）：软影模糊半径 40px → 20px。阴影栅格化成本随半径涨，
+     dpr 3.5 下 40px 就是 140 设备像素；分类页一屏 8~12 张卡 = 十几张比卡
+     还大的模糊位图。.18 透明度的柔影，20px 和 40px 肉眼分不出。 */
+  --glass-sh:
+      0 8px 20px rgba(120,130,180,.18),         /* --soft-shadow（半径减半，b365） */
+      inset 0 1px 1px rgba(255,255,255,.88),    /* --inner-highlight */
+      inset 0 -1px 1px rgba(255,255,255,.28);
+  /* b367（性能）：密集列表项（源卡片 / 统计卡 / 菜单行 / chip）专用的更小阴影。
+     这些元素一屏十几个，键盘弹出时 adjustResize 每帧改窗口高度 → 整页重栅格，
+     它们最吃亏。阴影的栅格成本 ≈ 半径 × 面积，20px → 10px 大约省一半。
+     海报大卡（.card）仍用 --glass-sh，观感不动。 */
+  --glass-sh-sm:
+      0 3px 10px rgba(120,130,180,.16),
+      inset 0 1px 1px rgba(255,255,255,.88),
+      inset 0 -1px 1px rgba(255,255,255,.28);
+  /* b365（性能）：22px/180% → 16px/120%。
+     卡片和控件已经不吃 blur 了（§4 / §5），这个 token 现在只剩 §7 那几个
+     固定层和 §8 的吸顶头在用；dpr 3.5 下 16px = 56 设备像素（原 77）。 */
+  --glass-blur:blur(16px) saturate(120%);
+  /* 小控件（chip/按钮）专用：底色更实、模糊更轻、不放大饱和度（见 §5） */
+  --glass-ctl-bg:rgba(255,255,255,.60);
+  --glass-ctl-blur:blur(10px) saturate(110%);
+  /* 吸顶头（滚动时一直在重绘，不能给 blur）用的「霜」 */
+  --glass-frost:rgba(232,245,255,.92);
+}
+
+/* ===================== 2. 变量（深色） =====================
+   参考稿只给了浅色，深色仍按同一套材质语言推：
+   底色偏深蓝、描边换冷色、内高光换淡蓝。 */
+html[data-ui="glass"][data-theme="dark"]{
+  --bg:#080B14;
+
+  --panel:rgba(34,44,74,.34);
+  --panel2:rgba(44,55,90,.30);
+  --line:rgba(150,180,255,.26);
+  --mine-line:rgba(150,180,255,.22);
+
+  --text:#E8EEFF; --sub:#93A1C6;
+  --txt-strong:#EDF2FF; --txt-mid:#C3CFEA; --txt-dim:#8B98B8;
+
+  --header-grad:linear-gradient(180deg,rgba(90,120,200,.22),rgba(90,120,200,0));
+
+  --panel-a-99:rgba(18,25,44,.40);
+  --panel-a-94:rgba(18,25,44,.52); --panel-a-95:rgba(18,25,44,.54);
+  --panel-a-96:rgba(18,25,44,.56); --panel-a-97:rgba(18,25,44,.58);
+  --panel2-a-86:rgba(28,37,64,.44); --panel2-a-94:rgba(28,37,64,.50);
+
+  --fill-04:rgba(160,190,255,.05); --fill-05:rgba(160,190,255,.06);
+  --fill-055:rgba(160,190,255,.065); --fill-06:rgba(160,190,255,.07);
+  --fill-07:rgba(160,190,255,.08); --fill-08:rgba(160,190,255,.10);
+  --fill-09:rgba(160,190,255,.11); --fill-10:rgba(160,190,255,.12);
+  --fill-12:rgba(160,190,255,.15); --fill-14:rgba(160,190,255,.17);
+  --fill-16:rgba(160,190,255,.19); --fill-18:rgba(160,190,255,.21);
+  --fill-20:rgba(160,190,255,.23); --fill-22:rgba(160,190,255,.25);
+  --fill-24:rgba(160,190,255,.27); --fill-28:rgba(160,190,255,.31);
+  --fill-34:rgba(160,190,255,.37);
+  --fill-1:rgba(160,190,255,.14); --fill-2:rgba(160,190,255,.24);
+
+  --c-22262F:#161D30; --c-3D4350:#2A3550;
+
+  --glass-bg:rgba(28,38,66,.36);
+  --glass-input-bg:rgba(24,33,58,.34);
+  --glass-bd:rgba(160,195,255,.24);
+  --glass-sheen:linear-gradient(135deg,
+      rgba(150,190,255,.16), rgba(120,150,220,.03) 42%, transparent 68%);
+  --glass-sh:
+      0 8px 20px rgba(0,0,0,.45),
+      inset 0 1px 1px rgba(200,224,255,.30),
+      inset 0 -1px 1px rgba(160,200,255,.12);
+  --glass-sh-sm:
+      0 3px 10px rgba(0,0,0,.40),
+      inset 0 1px 1px rgba(200,224,255,.30),
+      inset 0 -1px 1px rgba(160,200,255,.12);
+  --glass-blur:blur(16px) saturate(120%);
+  --glass-ctl-bg:rgba(32,44,78,.62);
+  --glass-ctl-blur:blur(10px) saturate(110%);
+  --glass-frost:rgba(9,13,24,.92);
+}
+
+/* ===================== 3. 背景（照参考稿 4 个圆斑 + 斜向渐变） =====================
+   参考稿把 4 个 radial 和 linear 全写在 body 的 background 上（background-attachment:fixed）。
+   这里拆成两层：
+     body          → 线性渐变（参考稿的 #e8f5ff → #f3f1fb 52% → #fceaf4）
+     body::before  → 4 个圆斑（颜色/位置/半径照抄参考稿），并缓慢漂移（液态感）
+   app 的 body 是 overflow:hidden（滚动发生在内层容器），所以不需要 fixed 背景。
+   漂移只动 transform，纯合成器操作，不重排重绘。 */
+html[data-ui="glass"] body{
+  background-color:#E8F5FF;
+  background-image:linear-gradient(135deg,#E8F5FF,#F3F1FB 52%,#FCEAF4);
+}
+html[data-ui="glass"] body::before{
+  content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:
+    radial-gradient(circle at 12% 4%,  rgba(103,215,247,.65), transparent 32%),
+    radial-gradient(circle at 98% 18%, rgba(196,181,253,.58), transparent 38%),
+    radial-gradient(circle at 96% 88%, rgba(249,168,212,.52), transparent 38%),
+    radial-gradient(circle at 8% 96%,  rgba(147,220,252,.48), transparent 40%);
+  /* b365（性能）：这里原来挂着一个 26s 无限漂移动画（@keyframes glassDrift）。
+     它在动 = 整屏背景每帧都在变 → 页面上每一个 backdrop-filter 面即使你一根
+     手指都不动，也必须每帧重新采样背景、重算模糊。用户反馈的「没动也掉帧」
+     就是它（源管理页 17 个模糊面时最明显）。
+     四个光斑留在原地几乎看不出区别（原本也只是「慢慢漂」），
+     但静止时的持续 GPU 负载没了。**别再把动画加回来。** */
+}
+html[data-ui="glass"][data-theme="dark"] body{
+  background-color:#080B14;
+  background-image:linear-gradient(135deg,#080B14,#0E1322 52%,#141026);
+}
+html[data-ui="glass"][data-theme="dark"] body::before{
+  background-image:
+    radial-gradient(circle at 12% 4%,  rgba(28,86,140,.85), transparent 32%),
+    radial-gradient(circle at 98% 18%, rgba(74,50,150,.75), transparent 38%),
+    radial-gradient(circle at 96% 88%, rgba(20,96,110,.70), transparent 38%),
+    radial-gradient(circle at 8% 96%,  rgba(35,70,140,.70), transparent 40%);
+}
+
+/* ===================== 4. 玻璃卡片（通用装饰） =====================
+   ⚠️ 圆角不在这里设 —— 玻璃只换颜色/材质，圆角沿用各组件在 base.css / pages.css
+      里的原值（分类页 .card 14px、.sm-card 13px、.ditem/.hitem 12px、.sm-chip 16px
+      …）。参考稿的 30/23 太圆，被用户否掉了，别再搬回来。
+   一条选择器列表给所有「卡片类」元素上四件套。
+   新增卡片类时记得补进这张表 —— 漏掉的会退回默认的灰底细边，一眼能看出来。
+
+   ⚠️ 不要往这张表里放「品牌实心」的按钮（搜索按钮、.sm-chip.on 之类）——
+   玻璃底 + 白字会变成一片看不清。搜索按钮单独在 §6 里写。 */
+html[data-ui="glass"] .card,
+html[data-ui="glass"] .sm-card,
+html[data-ui="glass"] .sm-st,
+html[data-ui="glass"] .ditem,
+html[data-ui="glass"] .hitem,
+html[data-ui="glass"] .sm-searchwrap,
+html[data-ui="glass"] .live-card,
+html[data-ui="glass"] .setgrp,
+html[data-ui="glass"] .loadmore button{
+  background-color:var(--glass-bg);
+  background-image:var(--glass-sheen);
+  border:1px solid var(--glass-bd);
+  box-shadow:var(--glass-sh);
+  /* b365（性能）：**这里原本有两行 backdrop-filter，已删，别再写回来。**
+     卡片背后是 body 的线性渐变 + 4 个 200px 光斑 —— 一片平滑渐变，
+     22px 模糊前后肉眼分辨不出（§8 那段注释自己就写过同一件事）；
+     但每张卡都要一趟 GPU 模糊：dpr 3.5 下 blur(22px) = 77 设备像素半径，
+     一张卡 620×822 设备像素，分类页一屏 8 张 ≈ 4.1 MPix 的模糊面，
+     源管理页 17 个面（4 统计 + 搜索框 + chip + 8 行卡）。
+     「背后没有东西滚过」的模糊全是白花的 —— 真需要磨砂的只有 §7 那 5 个
+     固定层（底下真有内容滚过）。材质靠 半透明白底 + 白描边 + 斜向反光 + 阴影 表达。 */
+}
+/* b367（性能）：上面这张表里的「密集列表项」换小一档的阴影（理由见 §1 的
+   --glass-sh-sm）。一屏十几个的 `.sm-card` / `.sm-st` / `.ditem` / `.hitem` 才
+   吃重绘成本的地方；海报大卡 `.card` 和设置分组 `.setgrp` 保持 --glass-sh。
+   ⚠️ 给 §4 新增密集列表类时，记得也补到这张表里。 */
+html[data-ui="glass"] .sm-card,
+html[data-ui="glass"] .sm-st,
+html[data-ui="glass"] .sm-searchwrap,
+html[data-ui="glass"] .ditem,
+html[data-ui="glass"] .hitem,
+html[data-ui="glass"] .live-card,
+html[data-ui="glass"] .loadmore button{
+  box-shadow:var(--glass-sh-sm);
+}
+
+/* ===================== 5. 控件（圆角取 --radius-control） =====================
+   b353：小控件（chip / 按钮，高度 30~38px）不能用卡片那套材质。
+   卡片走的是 --glass-bg(.34) + blur(22px) saturate(180%)，那套参数是给
+   「一整张卡片」调的；套到 30px 的小控件上会出两个毛病：
+     1) blur 半径(22px) 比控件本身还大 → 采样到整个背景的彩色圆斑；
+     2) saturate(180%) 把圆斑的青/紫/粉推到很艳 → 同一个 chip 左青右粉，
+        看起来像"杂色/脏点"，而不是玻璃。
+   所以小控件用单独的一套：底色更实(.60)、模糊更轻且不放大饱和度
+   → 干净的白色胶囊，只留一点点通透。 */
+html[data-ui="glass"] .mset-btn,
+html[data-ui="glass"] .tbtn,
+html[data-ui="glass"] .tsel .topt,
+html[data-ui="glass"] .sm-chip,
+html[data-ui="glass"] .sm-expbtn,
+html[data-ui="glass"] .lv-filter{
+  background-color:var(--glass-ctl-bg);
+  background-image:var(--glass-sheen);
+  border:1px solid var(--glass-bd);
+  box-shadow:var(--glass-sh-sm);   /* b367：控件是小件，用小阴影 */
+  /* b365（性能）：同 §4，这里的 --glass-ctl-blur 两行已删。控件是 30~38px 的
+     小胶囊，浮在渐变上，「磨」出来的和没磨的一模一样，白花一趟模糊。 */
+}
+/* 我的页底部「用户协议 / 关于」那两枚胶囊：材质走上面 §5 的小控件那套，
+   但 .mset-row 里两颗胶囊之间只夹着 1px 的 .mset-sep（分隔线），
+   上了玻璃材质以后两颗胶囊的描边直接贴在一起，看起来是粘成一块（用户反馈）。
+   两根胶囊各自已经有描边，中间那条 1px 竖线在玻璃下是重复的（用户反馈多余），
+   藏掉以后间距就是纯 gap —— 视觉间距 18px 直接写 18px。
+   clean 风格是透明底按钮、竖线是它们之间唯一的视觉分隔，保持原样不动。 */
+html[data-ui="glass"] .mset-sep{display:none}
+html[data-ui="glass"] .mset-row{gap:18px}
+/* b369：协议/关于那一行再往上挪 3px（用户要求，仅液态玻璃 —— clean 那条保持原样）。
+   动的是「两行之间的间距」.mset-ver 的 margin-top（pages.css 里是 2px），
+   不是 .mine-set 的 padding-bottom —— 那会把版本行一起顶上去。
+   .mine-set 是块级盒子、子元素上下边距会合并（margin collapse），所以直接写 5px；
+   它又是贴底（margin-top:auto）的，盒子长高 3px 后底边不动 →
+   只有上面那一行上移 3px，版本行原地不动。实测 deltaRow1=-3 / deltaVer=0。 */
+html[data-ui="glass"] .mset-ver{margin-top:5px}
+
+/* 选中的 chip 仍是主题色实心（玻璃只换材质，不换强调色） */
+html[data-ui="glass"] .sm-chip.on,
+html[data-ui="glass"] .sm-expbtn.pri,
+html[data-ui="glass"] .tsel .topt.on{
+  background:linear-gradient(135deg,var(--brand),var(--brand2));
+  background-image:linear-gradient(135deg,var(--brand),var(--brand2));
+  border-color:transparent;
+  box-shadow:0 6px 18px var(--brand-12),inset 0 2px 6px rgba(255,255,255,.35);
+}
+html[data-ui="glass"] .sm-expbtn.on{
+  background:var(--link);
+  background-image:none;
+}
+/* 源卡片「当前」态：默认是 txt-mid 描边，玻璃下换主题色描边更清楚 */
+html[data-ui="glass"] .sm-card.on{border-color:var(--brand)}
+
+/* ===================== 6. 首页搜索框（参考稿 --input-bg / 搜索按钮） =====================
+   输入框不进 §4 的卡片表：它的底色是 --input-bg(.32)、描边 1.5px .90、
+   blur 也低一档（14/170），单独写更准确。 */
+html[data-ui="glass"] .searchbar input{
+  background-color:var(--glass-input-bg);
+  background-image:var(--glass-sheen);
+  border:1.5px solid rgba(255,255,255,.90);
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.75),0 8px 22px rgba(120,130,180,.12);
+  /* b365（性能）：同 §4 —— 输入框下面也只有渐变（它浮在顶栏上，顶栏背后
+     同样是渐变色），不给 blur。 */
+}
+/* 聚焦时描边换主题色 —— 必须单独写一条：
+   上面的 `html[data-ui="glass"] .searchbar input`（0,2,2）比特意写的
+   `.searchbar input:focus`（0,2,1）特异性高，不补这条聚焦态会被吃掉。 */
+html[data-ui="glass"] .searchbar input:focus{border-color:var(--brand)}
+/* 搜索按钮是品牌实心（base.css 里是 brand 渐变 + 白字），不能被玻璃底覆盖 ——
+   照参考稿补上「辉光 + 内高光 + 按下缩放」。
+   参考稿写死 #39d6df→#08bfd1 与 rgba(34,211,238,.55) 的辉光，app 里主色可换
+   （6 个主题色），所以这些位置用 var(--brand*) 而不是硬编码。 */
+html[data-ui="glass"] .searchbar button{
+  border:1px solid rgba(255,255,255,.45);
+  background:linear-gradient(135deg,var(--brand),var(--brand2));
+  color:var(--on-brand);
+  box-shadow:
+    0 0 22px var(--brand-shadow),
+    inset 0 1px 1px rgba(255,255,255,.55),
+    0 10px 24px var(--brand-12);
+  transition:transform .18s ease;
+}
+html[data-ui="glass"] .searchbar button:active{transform:scale(.96)}
+
+/* ===================== 7. 固定层：同一个 blur 配方 =====================
+   只给不随滚动移动的层。它们是固定元素，下方没有内容滚动经过 → 代价低。 */
+html[data-ui="glass"] .tabbar,
+html[data-ui="glass"] header,
+html[data-ui="glass"] .sm-menu,
+html[data-ui="glass"] .to-top{
+  -webkit-backdrop-filter:var(--glass-blur);
+  backdrop-filter:var(--glass-blur);
+}
+/* 注：浮在遮罩上的「纸」（data-surface="sheet"）不在这张表里 ——
+   它是不透明的（见 §7c），磨砂也看不出来，白花 GPU。 */
+/* 底部导航（参考稿 .glass-bottom-nav）：--nav-bg .30 + 白描边 + 大圆角 */
+html[data-ui="glass"] .tabbar{
+  border-top:1px solid var(--glass-bd);
+  box-shadow:
+    0 -12px 36px rgba(120,130,180,.18),
+    inset 0 1px 1px rgba(255,255,255,.88);
+}
+html[data-ui="glass"] body.tab-float .tabbar{
+  border:1px solid var(--glass-bd);
+  box-shadow:
+    0 14px 36px rgba(120,130,180,.18),
+    inset 0 1px 1px rgba(255,255,255,.85);
+}
+html[data-ui="glass"][data-theme="dark"] .tabbar{
+  border-top-color:var(--glass-bd);
+  box-shadow:0 -12px 36px rgba(0,0,0,.45),inset 0 1px 1px rgba(180,210,255,.18);
+}
+html[data-ui="glass"][data-theme="dark"] body.tab-float .tabbar{
+  border-color:var(--glass-bd);
+  box-shadow:0 14px 36px rgba(0,0,0,.50),inset 0 1px 1px rgba(180,210,255,.18);
+}
+html[data-ui="glass"] header{
+  border-bottom-color:transparent;
+  box-shadow:inset 0 -1px 0 rgba(255,255,255,.28);
+}
+/* ===================== 7c. 浮在遮罩上的「纸」：一个角色，不是一堆类名（b353/b354） =====================
+   ── 为什么之前是灰的 ──
+   这些面板的底色写的是 var(--panel) / var(--panel2)。玻璃风格里那是
+   rgba(255,255,255,.34) / .28 —— 给「卡片浮在彩色渐变上」调的。而它们
+   **浮在 62% 黑的遮罩上**：.34 白 + .62 黑 = 一坨脏灰，还能透看见下面的页面。
+   卡片透的是彩色背景，面板透的是遮罩，配方不能共用。
+
+   ── 为什么改成「角色」而不是继续列类名 ──
+   b351 第一次修的时候是列类名的（.dlg / .pwd-box / .peak-modal-box / .blurb-box），
+   结果漏了播放器那 3 个 .pl-jump 的 .jbox 和选集抽屉 .pl-drawer .panel ——
+   用户看到「跳转管理还是灰的」。同样的漏法还会再来，因为「浮在遮罩上」是**语义**，
+   不是某个类名能表达的：新加一个弹窗只要类名不在表里就自动掉回灰的，且不报错。
+
+   所以改成角色钩子：这些容器在 HTML/JS 里打 data-surface="sheet"，
+   玻璃只认这一个属性。以后再新增浮层，打上这个标记就自动是对的。
+   当前 7 处（改结构时记得带上）：
+     index.html  .dlg、3 个 .pl-jump>.jbox、.pl-drawer>.panel
+     JS          .pwd-box（21-peak.js）、.blurb-box（18-movie.js）
+   （原来的 .peak-modal-box 是死样式：base.css 里有，JS bundle 里 0 引用，已从本表移除。）
+   tools/jstest 里有一条静态检查专门盯这件事：漏打标记会让 testJs 挂掉。
+
+   ── 纸本身怎么调 ──
+   改成接近不透明的白玻璃纸(.88)：仍然有高光边和阴影，但不再把遮罩的黑透上来。
+   同时必须换掉一批 token：玻璃的 --fill-* 是**白色**半透明、--line 是**白**描边，
+   铺在白纸上一律看不见（按钮、分隔线全没了）。所以在这一层作用域里把它们换回
+   base.css 亮色那套「黑半透明 + 灰线」。
+   ⚠️ 只对浅色生效（:not([data-theme="dark"])）：深色的 --fill-* 本来就是
+      浅色叠层，铺在深色纸上正合适，不用改。 */
+html[data-ui="glass"]:not([data-theme="dark"]) [data-surface="sheet"]{
+  background-color:rgba(255,255,255,.88);
+  border:1px solid var(--glass-bd);
+  box-shadow:var(--glass-sh),0 22px 60px rgba(30,50,110,.28);
+
+  --line:#E2E5EC; --mine-line:#E2E5EC;
+  /* --panel2 不能给纯白：弹窗里有一批「无描边靠底色」的小按钮
+     （.pl-jump 的 ✕、.blurb-close、.setrow button.ghost），纯白会直接隐形。
+     给一点浅灰蓝，白纸上还立得住。 */
+  --panel:#FFFFFF; --panel2:#F1F4FA;
+  /* 文字 token 显式写回玻璃浅色那套（同 §1）：
+     上面那几个 .pl-* 面板在播放页里会继承 .player 的「浅色文字」（--sub:#B9C2D0），
+     铺到白纸上就读不出来了。写死一份，两个挂载点颜色一致。 */
+  --text:#334155; --sub:#475569;
+  --txt-strong:#334155; --txt-mid:#475569; --txt-dim:rgba(71,85,105,.72);
+  --fill-04:rgba(0,0,0,.03); --fill-05:rgba(0,0,0,.04); --fill-055:rgba(0,0,0,.045);
+  --fill-06:rgba(0,0,0,.05);
+  --fill-07:rgba(0,0,0,.06); --fill-08:rgba(0,0,0,.07); --fill-09:rgba(0,0,0,.08);
+  --fill-10:rgba(0,0,0,.09); --fill-12:rgba(0,0,0,.11); --fill-14:rgba(0,0,0,.13);
+  --fill-16:rgba(0,0,0,.15); --fill-18:rgba(0,0,0,.17); --fill-20:rgba(0,0,0,.19);
+  --fill-22:rgba(0,0,0,.21); --fill-24:rgba(0,0,0,.23); --fill-28:rgba(0,0,0,.27);
+  --fill-34:rgba(0,0,0,.32);
+  --fill-1:rgba(0,0,0,.08); --fill-2:rgba(0,0,0,.16);
+  /* 弹窗里若嵌了玻璃块（.sm-card / .hitem 之类），也退回"浅色小卡片"：
+     白底白边在白纸上等于没有，改成黑半透明 */
+  --glass-bg:rgba(0,0,0,.03);
+  --glass-bd:rgba(0,0,0,.10);
+  --glass-sheen:none;
+  --glass-sh:0 4px 14px rgba(30,50,110,.06);
+  --glass-blur:blur(0px) saturate(100%);
+}
+
+/* 弹窗（深色）：深色玻璃纸。token 不用改 —— 深色的 --fill-* 是浅色叠层，深底上正好 */
+html[data-ui="glass"][data-theme="dark"] [data-surface="sheet"]{
+  background-color:rgba(20,28,50,.90);
+  border:1px solid var(--glass-bd);
+  box-shadow:var(--glass-sh),0 22px 60px rgba(0,0,0,.55);
+}
+
+/* ===================== 7b. 只属于玻璃的两处圆角（b348） =====================
+   这两处不是"材质"，是形状，所以默认风格里一律不加 ——
+   只有 html[data-ui="glass"] 时才改：
+
+   1) 首页顶栏的下两个角 = 14px（和 .card 的圆角同值）。
+      header 的 border-bottom 是页面里唯一一条横贯全宽的硬线，
+      收成圆角后上半部分看着是一张圆角卡片，而不是"通栏 + 一条线"。
+      注意：两处都是**只圆上/下两角**，另两角本来贴着屏幕边（或状态栏安全区）。
+
+   2) 基础（平铺）底栏的上两个角 = 18px。
+      下两角不能圆：底下还压着 padding-bottom 的安全区，圆了会露两个缺口。
+      悬浮胶囊（body.tab-float .tabbar）自己就是全圆角胶囊，这里不动它。 */
+html[data-ui="glass"] header{border-radius:0 0 14px 14px}
+html[data-ui="glass"] body:not(.tab-float) .tabbar{border-radius:18px 18px 0 0}
+
+/* ===================== 7d. 设置页分组卡片（b352） =====================
+   排版改动（设置项按组包进 .setgrp）在 JS 侧 renderMineSetting 里做，
+   那层包装在默认风格下是个普通 div —— 一点样式都没有、视觉零变化。
+   卡片化（圆角/间距/内边距/分隔线）只写在下面这几条玻璃专属规则里，
+   所以「分组排版」只在液态玻璃风格下出现。
+
+   §4 那张卡片表已经把 .setgrp 接进去了（底色/描边/光泽/阴影/磨砂都在那儿），
+   这里只补这张表管不到的东西：圆角、组间距、组内行的内边距与分隔线。 */
+html[data-ui="glass"] .setgrp{margin:0 0 12px;border-radius:14px;overflow:hidden}
+html[data-ui="glass"] .setgrp > .setrow{padding:8px 14px}
+/* 组内最后一行不画底线；后面若还跟着折叠框（播放器手势），那一行不是 last-child，
+   底线留着 —— 它正是"行 → 折叠框"之间的分隔 */
+html[data-ui="glass"] .setgrp > .setrow:last-child{border-bottom:none}
+/* 折叠框（播放器手势）是组里最后一块：去掉它自带的外边距，内边距跟 .setrow 对齐 */
+html[data-ui="glass"] .setgrp > .gestfold{margin:0}
+html[data-ui="glass"] .setgrp > .gestfold .setfold-h{padding:10px 14px}
+html[data-ui="glass"] .setgrp > .gestfold .setfold-b{padding:2px 14px 12px}
+
+/* ===================== 8. 吸顶头：透明 + 只留 blur（b350） =====================
+   前两版都错在同一处：**给吸顶头填了颜色**（先是 92% 不透明的霜，再是 34% 的白）。
+   页面上下的底色是渐变的，而吸顶头是一块"均匀的一层" —— 只要它和周围不是同一个
+   像素值，就会看出一条横向的分层带（用户两次反馈「分层 / 堰塞」）。
+   blur 也救不了：它背后只是一片平滑渐变，模糊之后还是同一片渐变，只有那层白在作怪。
+
+   所以：**背景透明，只挂 blur**。
+     · 静止时：背景就是那层渐变，和上下完全一致 → 看不见任何边界；
+     · 滚动时：下面的行被磨砂糊掉，标题文字压在上面仍然可读（b365 起半径 16px）。
+   同时去掉下沿那条 1px 亮边 —— 那也是一条线。
+   真机上若滚动时觉得文字和磨砂内容叠得糊，给 background 加一层极淡的
+   rgba(255,255,255,.10) 即可（够遮一点，又不成带）。 */
+html[data-ui="glass"] #mineBody.mine-list > .mine-top,
+html[data-ui="glass"] #mineBody.mine-sub > .subhead{
+  background:transparent;
+  -webkit-backdrop-filter:var(--glass-blur);
+  backdrop-filter:var(--glass-blur);
+  box-shadow:none;
+}
+
+/* ---- 「我的」一级菜单：默认风格 gap:0（那些行本来没边框没底色，贴一起看不出缝）。
+        玻璃下每行是一张带边框的玻璃块，gap:0 会摞成一摞看不见缝 → 给 10px。 */
+html[data-ui="glass"] .mine-menu{gap:10px}
+
+/* ===================== 9. 零散精修 ===================== */
+html[data-ui="glass"] .tsw{box-shadow:0 2px 10px rgba(70,95,160,.20)}
+
+/* ===================== 10. 兜底：老 WebView 没有 backdrop-filter =====================
+   Chrome 76+ 才有 backdrop-filter。没有它时把底色提到参考稿的 @supports 值
+   （rgba(241,245,249,.94)），观感仍是玻璃（只是不磨）。 */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))){
+  html[data-ui="glass"]{
+    --glass-bg:rgba(241,245,249,.94);
+    --glass-input-bg:rgba(241,245,249,.94);
+    --glass-sheen:linear-gradient(135deg,rgba(255,255,255,.55),rgba(255,255,255,.20) 42%,transparent 68%);
+  }
+  html[data-ui="glass"][data-theme="dark"]{
+    --glass-bg:rgba(24,33,58,.94);
+    --glass-input-bg:rgba(24,33,58,.94);
+  }
+  html[data-ui="glass"] .tabbar,
+  html[data-ui="glass"] body.tab-float .tabbar,
+  html[data-ui="glass"] header,
+  html[data-ui="glass"] .sm-menu,
+  html[data-ui="glass"] #mineBody.mine-list > .mine-top,
+  html[data-ui="glass"] #mineBody.mine-sub > .subhead{background:var(--glass-frost)}
+}
+
+/* ===================== 11. 省电 / 无障碍：关掉漂移 + 减轻磨砂 =====================
+   系统开了「减少动态效果」通常也意味着不希望有重活。除了停掉光斑漂移，
+   顺手把 blur 降一档。深色那套 --glass-blur 特异性更高（0,2,1），要单独覆盖。 */
+@media (prefers-reduced-motion: reduce){
+  html[data-ui="glass"] body::before{animation:none}
+  html[data-ui="glass"]{--glass-blur:blur(10px) saturate(150%)}
+  html[data-ui="glass"][data-theme="dark"]{--glass-blur:blur(10px) saturate(140%)}
+}
+
+
+/* ===================== 12. 性能模式：关掉所有磨砂（b365） =====================
+   「外观 → 液态玻璃 · 性能」把 <html> 挂上 data-glass-lite 后生效。
+   b365 的 P0/P1 已经删掉了卡片/控件的 blur（§4 / §5 / §6），还剩 §7 那 4 个固定层
+   和 §8 的吸顶头在磨 —— 它们背后真有内容滚过，所以留着。这一档是给
+   低端机 / 发热 / 想省电时用的：连这 5 个也关掉 → 全页零 backdrop-filter。
+
+   关了磨砂必须把底色提实：.34 的白底没磨砂兜底时压不住背后的光斑，卡片边界会花。
+     · 卡片 / 控件 / 输入框：.34→.58、.60→.74、.32→.56
+     · 悬浮件（底栏 / 菜单 / 回到顶部）：换 --glass-frost，否则下面滚动的
+       内容会直接透上来压字 —— 这跟下方 §10 的 @supports 兜底是同一套做法。
+     · 吸顶头（.mine-top / .subhead）和主顶栏 header：**不给霜底，透明就行**
+       （b366，用户反馈「性能模式下这个 top 背景透明不行吗」）。
+       霜是一块「均匀的层」，铺在玻璃的渐变底上就看得出横带 —— §8 那两次
+       「分层 / 堰塞」就是同一个毛病。它们本来就有各自的淡底：
+       header 用 base.css 的 --header-grad（.38 白 → 透明，没有硬边），
+       吸顶头用 §8 的 transparent，透明正好融进渐变底，看不出边界。
+       代价：滚动时下面的行会从标题底下穿过去（没磨砂也没遮底）。
+   观感仍是玻璃：渐变底、白描边、斜向反光、阴影一样不少，只是不磨。
+
+   ⚠️ 两条纪律：
+     1) 选择器仍以 html[data-ui="glass"] 开头（tools/jstest 有静态检查）；
+     2) 属性是「在 / 不在」，不是 '0'/'1' —— 属性选择器只看属性在不在，
+        写 data-glass-lite="0" 也会命中。JS 侧 off 时要 removeAttribute。 */
+html[data-ui="glass"][data-glass-lite]{
+  --glass-blur:none;
+  --glass-ctl-blur:none;
+  --glass-bg:rgba(255,255,255,.58);
+  --glass-input-bg:rgba(255,255,255,.56);
+  --glass-ctl-bg:rgba(255,255,255,.74);
+}
+html[data-ui="glass"][data-glass-lite][data-theme="dark"]{
+  --glass-bg:rgba(34,44,74,.60);
+  --glass-input-bg:rgba(24,33,58,.60);
+  --glass-ctl-bg:rgba(32,44,78,.72);
+}
+html[data-ui="glass"][data-glass-lite] .tabbar,
+html[data-ui="glass"][data-glass-lite] body.tab-float .tabbar,
+html[data-ui="glass"][data-glass-lite] .sm-menu,
+html[data-ui="glass"][data-glass-lite] .to-top{
+  background:var(--glass-frost);
+}

@@ -288,6 +288,28 @@
      且 .meta 是 flex 容器，所以统一生效、不会破坏任何一处排版。
      行内只有它自己时（无标签），auto 会把它对到最右 —— 正是想要的效果。 */
   .score{color:var(--ok);font-weight:600;margin-left:auto}
+  /* b363：卡片文字层压到封面下沿，用自下而上的黑色渐变托住（用户给的目标图）。
+     原来「封面 + 白底文字块」是上下两块 —— 卡片下半截一大片白，挨着彩色海报
+     显得空、也把封面挤矮了。现在整张卡就是封面，标题/备注/操作浮在渐变上。
+     · 高度仍 = 封面高度：.info 改绝对定位后不再撑高，封面 aspect-ratio:3/4 决定卡高
+     · 渐变是 .card::after（z-index 2），文字层 z-index 3，角标抬到 4
+     · .info 加 pointer-events:none —— 整张卡本来就有一个 onclick，
+       不该让文字层挡住点击（这层只显示，没有任何可点控件）
+     · 集数角标原来在封面右下，那块被文字层占了 → 挪到右上 */
+  .card{position:relative}
+  .card::after{content:'';position:absolute;left:0;right:0;bottom:0;height:60%;
+    background:linear-gradient(to top,
+      rgba(0,0,0,.88) 0%, rgba(0,0,0,.70) 26%, rgba(0,0,0,.42) 52%,
+      rgba(0,0,0,.16) 76%, rgba(0,0,0,0) 100%);
+    z-index:2;pointer-events:none}
+  .card .info{position:absolute;left:0;right:0;bottom:0;z-index:3;
+    padding:0 11px 11px;gap:6px;pointer-events:none}
+  .card .title{color:#fff;min-height:0;text-shadow:0 1px 8px rgba(0,0,0,.55)}
+  .card .meta{color:rgba(255,255,255,.84)}
+  .card .meta .tag{background:rgba(255,255,255,.20);border-color:rgba(255,255,255,.30);color:#fff}
+  .card .meta .score{text-shadow:0 1px 8px rgba(0,0,0,.45)}
+  .card .badge,.card .ep{z-index:4}
+  .card .ep{bottom:auto;top:8px;right:8px}
   .empty{text-align:center;color:var(--sub);font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));padding:60px 20px;line-height:1.9}
   /* b239：不设 opacity，改用 color 降对比度。
      父级 opacity 会让子树先栅格化，细描边图标（Lucide 1.17px）会在
