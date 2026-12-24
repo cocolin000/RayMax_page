@@ -192,11 +192,6 @@ window.onerror = function(msg, src, line, col, err){
     </div>
     <button id="btn">搜索</button>
   </div>
-  <!-- 搜索历史面板（b188）：聚焦且输入为空时展开，绝对定位在搜索框正下方。
-       必须挂在 .searchbar 外面！base.css 里有 `.searchbar button{height:44px;padding:0 18px;
-       background:紫色渐变}` 这条后代选择器，面板里的条目和历史「清空」按钮都是 <button>，
-       放在里面会被一起套成 44px 高的紫色大按钮（用户看到的巨大色块就是这么来的）。 -->
-  <div class="shist" id="shist"></div>
   <!-- 影视片库分类按钮已移除：影视模式仅展示搜索结果 -->
   <!-- <div class="libtabs" id="libtabs">
     <button class="ltab" data-cat="search">搜索</button>
@@ -207,6 +202,15 @@ window.onerror = function(msg, src, line, col, err){
   </div> -->
   <div class="status" id="status">输入影视名开始搜索</div>
 </header>
+  <!-- 搜索历史面板（b188）：聚焦且输入为空时展开，浮在搜索框正下方。
+       ① 必须挂在 .searchbar 外面！base.css 里有 `.searchbar button{height:44px;padding:0 18px;
+          background:紫色渐变}` 这条后代选择器，面板里的条目和历史「清空」按钮都是 <button>，
+          放在里面会被一起套成 44px 高的紫色大按钮（用户看到的巨大色块就是这么来的）。
+       ② 也不能挂进 <header>（bXXX）：玻璃风格下 header 自己带 backdrop-filter，
+          它就成为子元素的 Backdrop Root —— 面板再怎么加 backdrop-filter 也只能磨到
+          顶栏自己，磨不到后面的卡片（等于白磨）。放到 .page 下面（与 .sm-selbar 同一套做法），
+          top 由 21b-shist.js 实测顶栏底边后写入。 -->
+  <div class="shist" id="shist"></div>
   <main id="main">
   <div class="empty"><span class="big" data-ico="movie"></span>输入影视名开始搜索<br>自动匹配网盘资源并解析直链播放</div>
 </main>
@@ -275,6 +279,9 @@ window.onerror = function(msg, src, line, col, err){
     <button class="ditem" id="dnavUpdate" type="button"><span class="ic updic" data-ico="update"></span>检查版本更新</button>
     <button class="ditem" id="dnavSetting" type="button"><span class="ic" data-ico="settings"></span>设置</button>
     <button class="ditem" id="dnavLog" type="button" style="display:none"><span class="ic" data-ico="warning"></span>错误日志<span class="elog-badge" id="dnavLogN"></span></button>
+    <!-- b398：本地视频（外部视频副本）入口。与错误日志同一道门槛 ——
+         默认 display:none，访问密码解锁后由 unlockPeak() 显露。 -->
+    <button class="ditem" id="dnavExt" type="button" style="display:none"><span class="ic" data-ico="movie"></span>本地视频</button>
   </div>
   <div class="page-body" id="mineBody"></div>
   <!-- 我的页底部固定区（b51）：免责声明 / 关于 / 版本号 三行组成一个整体，
@@ -317,6 +324,13 @@ window.onerror = function(msg, src, line, col, err){
 
 
 <div class="player" id="player">
+  <!-- ===== 竖屏播放舞台（bXXX）=====
+       video + 所有「压在视频上」的浮层（顶栏/播放键/底栏/锁/手势/loading…）
+       全部包进 .pl-stage。理由：竖屏时播放器只占顶部 16:9（下方放信息/线路/选集），
+       这些浮层必须相对「舞台」定位，否则会飘到下方的信息区上。
+       横屏/全屏时 .pl-stage 仍铺满整个 .player —— 与改动前完全一致。
+       注意：不改任何 id，JS 侧 getElementById 全部照旧。 -->
+  <div class="pl-stage" id="plStage">
   <!-- poster 必须设：WebView 在 <video> 没有 src 或尚未渲染首帧时，
        会画一个内置的「黑底 + 大三角」默认占位。调用链里 removeAttribute('src')
        （切集/重连时）会短暂进入这个状态，loading 遮罩移除的瞬间也会露出来 ——
@@ -355,21 +369,24 @@ window.onerror = function(msg, src, line, col, err){
     <button id="plPlay"></button>
   </div>
   <div class="pl-bottom" id="plBottom">
+    <!-- bXXX：当前时长 / 总时长分别放在进度条的前后（原来是「1:10:04 / 2:02:55」挤在底栏里） -->
     <div class="pl-seek">
+      <span class="pl-time pl-cur" id="plCur">00:00</span>
       <div class="pl-track" id="plTrack">
         <div class="pl-rail"></div>
         <div class="pl-fill" id="plFill"></div>
         <div class="pl-dot" id="plDot"></div>
         <input type="range" id="plRange" min="0" max="1000" value="0" step="1">
       </div>
+      <span class="pl-time pl-dur" id="plDur">00:00</span>
     </div>
     <div class="pl-bar">
       <button class="pl-icon" id="plToggle"></button>
-      <span class="pl-time" id="plCur">00:00</span>
-      <span class="pl-time pl-tcap">/</span>
-      <span class="pl-time" id="plDur">00:00</span>
+      <!-- bXXX：下一集（贴着播放/暂停右侧）。图标由 JS 注入，同 plToggle -->
+      <button class="pl-icon" id="plNext" title="下一集"></button>
       <div class="pl-right">
-        <button id="plMute">🔊</button>
+        <!-- bXXX：图标由 JS（syncMuteIcon）注入，不再用 emoji -->
+        <button id="plMute" type="button" aria-label="静音"></button>
         <div class="pl-speed" id="plSpeed">
           <div class="pl-speed-menu" id="plSpeedMenu">
             <button data-rate="2.5">2.5x</button>
@@ -394,6 +411,13 @@ window.onerror = function(msg, src, line, col, err){
     <div class="ld-cover"></div>
     <div class="ld-bar"><span class="spinner"></span><span id="loadingTxt">正在解析播放地址…</span></div>
   </div>
+  </div><!-- /.pl-stage -->
+
+  <!-- 竖屏（非全屏）时播放器只占顶部 16:9，这里是下方可滚动的信息区：
+       影片信息（标题/类型地区年份/导演演员/简介）→ 线路 → 选集。
+       内容由 17-player-c.js 的 plInfoRender() 生成，数据取全局 movieDetail（不额外请求）。
+       横屏 / 全屏 / 直播 / 短剧（无 movieDetail）时不加 .player.portrait，这里 display:none。 -->
+  <div class="pl-info" id="plInfo"></div>
   <div class="pl-jump" id="plJumpPanel">
     <div class="jmask" id="plJumpMask"></div>
     <div class="jbox" data-surface="sheet">

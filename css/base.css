@@ -93,6 +93,23 @@
     --font-family:system-ui,-apple-system,'PingFang SC','Noto Sans CJK SC',sans-serif;
     --font-weight:400;
     --fs-user:1;
+    /* 影视卡片标题「艺术字」令牌：clean（清爽卡片）在这里定义（银白渐变 + 细描边 + 投影），
+       液态玻璃在 ui-glass.css §13 只换令牌（冰蓝渐变）—— 两套风格各有一份观感，
+       但 .card .title 只有一条规则（不复制、不会两边漏改）。 */
+    --mv-title-size:calc(15px * var(--fs-scale,1) * var(--fs-user,1));
+    --mv-title-gap:2px;
+    --mv-title-grad:linear-gradient(180deg,#fff 0%,#eef3fb 52%,#c9d6e8 100%);
+    --mv-title-color:transparent;   /* 字透明 → 字形由上面那层渐变裁出来 */
+    --mv-title-stroke:.5px rgba(10,16,28,.40);
+    --mv-title-shadow:none;         /* 字透明时 text-shadow 会从字里透出来糊字（渐变字要用 filter） */
+    --mv-title-ls:.02em;
+    --mv-title-weight:800;
+    --mv-title-filter:drop-shadow(0 1px 5px rgba(0,0,0,.55));
+    /* 封面「渐变模糊」（用户要求：由下往上越来越清晰）。
+       --mv-cover-blur = 模糊强度（底部最糊），--mv-cover-blur-h = 模糊层高度
+       （从卡片底部往上算的百分比，顶部那一条永远清晰）。 */
+    --mv-cover-blur:blur(2px);
+    --mv-cover-blur-h:86%;
     /* 带透明度的面板色（暗色下为深色半透明，亮色下为白色半透明） */
     --panel-a-94:rgba(255,255,255,.94); --panel-a-95:rgba(255,255,255,.95);
     --panel-a-96:rgba(255,255,255,.96); --panel-a-97:rgba(255,255,255,.97);
@@ -210,7 +227,7 @@
   .libtabs{margin-top:8px;display:none;gap:6px;overflow-x:auto}
   .libtabs.show{display:flex}
   .ltab{flex:1;min-width:62px;height:32px;border-radius:9px;border:1px solid var(--line);
-    background:var(--panel2);color:var(--sub);font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;transition:all .18s}
+    background:var(--panel2);color:var(--sub);font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;transition:background .18s,color .18s,border-color .18s,opacity .18s}
   .ltab.active{background:linear-gradient(135deg,var(--brand),var(--brand2));color:var(--on-brand);border-color:transparent}
   .ltab:active{opacity:.82}
   .searchbar{margin-top:12px;display:flex;gap:8px;align-items:center}
@@ -304,7 +321,48 @@
     z-index:2;pointer-events:none}
   .card .info{position:absolute;left:0;right:0;bottom:0;z-index:3;
     padding:0 11px 11px;gap:6px;pointer-events:none}
-  .card .title{color:#fff;min-height:0;text-shadow:0 1px 8px rgba(0,0,0,.55)}
+  /* 封面「渐变模糊」（bXXX，用户要求：由下往上越来越清晰）。
+     · 为什么会多出一个 ::before 层：backdrop-filter 本身是「一整块等强度」的，
+       要做渐变只能靠 mask-image 把强度按高度淡出 —— 但 mask 会连元素自己的
+       内容一起淡掉（挂 .info 上文字就跟着花掉），所以必须另起一层，
+       且这层要卡在封面图（img z-index 1）之上、文字层（.info z-index 3）之下。
+     · z-index 与 .card::after 同为 2：同层按 DOM 顺序绘制，::after 在后 →
+       暗渐变仍压在模糊层上面（那个渐变本身是平滑的，糊它没意义）。
+     · mask 的 to top = 底部全糊（alpha 1）→ 顶部完全透明（alpha 0 = 不糊）。
+     · 用户口径：「半强度线」= mask alpha 0.5 的那条线。现在落在 35% 层高，
+       层高 86% → 0.35 × 86% ≈ 30% 卡高（原来那版在 55% 层高 ≈ 47% ≈ 用户说的「50%」）。
+       改这条线只动 mask 里的 rgba(0,0,0,.5) 那一档，别去动 --mv-cover-blur-h。
+     · 成本：一屏 20~40 张卡 = 每张一次 blur 合成，半径 6px、面积 86% 卡高。
+       真掉帧就调小 --mv-cover-blur 或 --mv-cover-blur-h（令牌一处改全站）。 */
+  .card::before{content:'';position:absolute;left:0;right:0;bottom:0;
+    height:var(--mv-cover-blur-h);z-index:2;pointer-events:none;
+    -webkit-backdrop-filter:var(--mv-cover-blur);backdrop-filter:var(--mv-cover-blur);
+    -webkit-mask-image:linear-gradient(to top,
+      rgba(0,0,0,1) 0%, rgba(0,0,0,.83) 10%, rgba(0,0,0,.64) 20%,
+      rgba(0,0,0,.5) 35%, rgba(0,0,0,.34) 50%, rgba(0,0,0,.16) 70%,
+      rgba(0,0,0,.07) 85%, rgba(0,0,0,0) 100%);
+    mask-image:linear-gradient(to top,
+      rgba(0,0,0,1) 0%, rgba(0,0,0,.83) 10%, rgba(0,0,0,.64) 20%,
+      rgba(0,0,0,.5) 35%, rgba(0,0,0,.34) 50%, rgba(0,0,0,.16) 70%,
+      rgba(0,0,0,.07) 85%, rgba(0,0,0,0) 100%)}
+  /* 影视名靠左（bXXX 用户改回）：之前按用户要求做过 text-align:center，现在改回左对齐。
+     只改 .card .title —— .meta（备注标签 + 「查看剧集」）本来就是左右分布，不动。 */
+  /* 字号 +2px（13→15）：玻璃下的渐变字在 13px 描边会糊，加大一点更立得住；
+     同时 .info 是「贴底 flex 列」，给标题加 margin-bottom 2px 等于把标题在
+     视觉上再上移 2px（备注行位置不动 —— 它靠 bottom 锚定，标题多出的 2px 从上方长出去）。 */
+  .card .title{font-size:var(--mv-title-size);margin-bottom:var(--mv-title-gap);
+    color:var(--mv-title-color);min-height:0;text-shadow:var(--mv-title-shadow);
+    -webkit-text-stroke:var(--mv-title-stroke);letter-spacing:var(--mv-title-ls);
+    font-weight:var(--mv-title-weight);text-align:left;
+    background:var(--mv-title-grad);
+    -webkit-background-clip:text;background-clip:text;
+    filter:var(--mv-title-filter)}
+  /* 渐变文字的兜底：WebView 不支持 background-clip:text 时，标题字色是 transparent
+     → 整条标题会直接消失。这里显示浅色实字（用户给的参考式里同样有这段）。 */
+  @supports not ((-webkit-background-clip: text) or (background-clip: text)) {
+    .card .title{background:none;color:#c7d2fe;-webkit-text-fill-color:#c7d2fe;
+      filter:drop-shadow(0 3px 4px rgba(0,0,0,.7))}
+  }
   .card .meta{color:rgba(255,255,255,.84)}
   .card .meta .tag{background:rgba(255,255,255,.20);border-color:rgba(255,255,255,.30);color:#fff}
   .card .meta .score{text-shadow:0 1px 8px rgba(0,0,0,.45)}
@@ -398,16 +456,26 @@
   .dname{font-size:calc(16px * var(--fs-scale,1) * var(--fs-user,1));font-weight:700;line-height:1.35}
   .dmeta{font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub);line-height:1.7}
   /* 本地详情页「上次看到第N集」（b99）：用品牌色区别于上面两行灰色统计信息，
-     一眼能找到「从哪继续看」。只在有播放记录时渲染，无记录不留空行。 */
-  .dmeta.dlast{color:var(--brand);font-weight:600}
+     一眼能找到「从哪继续看」。只在有播放记录时渲染，无记录不留空行。
+     b382（用户要求）：这一行要「贴着封面最下沿、和封面右下角同排」。
+     .dhead 是 align-items:stretch，.dinfo 因此与封面等高（封面的 aspect-ratio 定高），
+     .dinfo 又是 flex column —— 给最后一个子元素 margin-top:auto 就把它顶到列底，
+     正好与封面最下面那条像素齐平。内容比封面高时 auto 变 0，自然续在下面，
+     不会把简介挤出色块。 */
+  .dmeta.dlast{color:var(--brand);font-weight:600;margin-top:auto}
   /* 导演 / 演员：单独一行，超长单行截断（演员常十几个人），点击弹出完整内容。
      用 nowrap+ellipsis 而不是 -webkit-line-clamp：这里只需要一行，前者省略号更干净。 */
   .dmeta-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;
     margin-top:2px}
   .dmeta-sub:active{opacity:.82}
-  /* 简介默认截断 4 行，点击弹出完整简介浮层 */
-  .dblurb{font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub);line-height:1.65;display:-webkit-box;-webkit-line-clamp:4;
-    -webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+  /* 简介默认截断 3 行（用户要求：超过 3 行的部分隐藏，末尾显示 ...），点击弹出完整简介浮层。
+     -webkit-line-clamp 本身带省略号，这里再显式写一条 text-overflow:ellipsis 兜底。
+     b383（用户要求）：元数据种类少时这块留白变多，简介按种类数放宽 ——
+     由 blurbClampCls()（17-player-c.js）给元素挂 .clamp4 / .clamp6，覆盖这里的 3 行。 */
+  .dblurb{font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub);line-height:1.65;display:-webkit-box;-webkit-line-clamp:3;
+    -webkit-box-orient:vertical;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+  .dblurb.clamp4{-webkit-line-clamp:4}
+  .dblurb.clamp6{-webkit-line-clamp:6}
   .dblurb:active{opacity:.82}
   /* 完整简介浮层 */
   /* ===== b280：弹窗共用出现动画 =====
@@ -446,8 +514,6 @@
   .srcline{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
   .srcline button{flex:0 0 auto;height:32px;padding:0 14px;border-radius:9px;border:1px solid var(--line);
     background:var(--panel2);color:var(--sub);font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;white-space:nowrap}
-  .srcline button.active{background:linear-gradient(135deg,var(--brand),var(--brand2));color:var(--on-brand);
-    border-color:transparent}
   .epgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}
   .epbtn{height:38px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--text);
     font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px}

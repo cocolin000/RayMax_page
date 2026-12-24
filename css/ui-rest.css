@@ -28,6 +28,12 @@
     background:var(--panel2);color:var(--sub);font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;flex:0 0 auto}
   .dfav.on{background:linear-gradient(135deg,var(--brand),var(--brand2));color:var(--on-brand);border-color:transparent}
   .dfav:active{opacity:.78}
+  /* 影视详情「分享」按钮（bXXX）：外观跟 .dfav 一致，但不能带 margin-left:auto ——
+     那个 auto 由 .dfav 负责把「收藏 + 分享」一起推到右边；
+     分享自己也来一个，两个按钮就会被撑开分列两端。 */
+  .dshare{height:28px;padding:0 12px;border-radius:9px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--sub);font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;flex:0 0 auto}
+  .dshare:active{opacity:.78}
   /* ===== 左侧抽屉 ===== */
   .drawer{position:fixed;inset:0;z-index:60;visibility:hidden;pointer-events:none;
     transition:visibility 0s linear .28s}
@@ -100,11 +106,17 @@
   .hsk .skline{height:10px;border-radius:5px;margin-bottom:8px}
   .hsk .skline.w1{width:62%}
   .hsk .skline.w2{width:40%;height:8px}
-  .hsk .skcover,.hsk .skline{background:linear-gradient(90deg,var(--panel) 25%,var(--line) 37%,var(--panel) 63%);
-    background-size:400% 100%;animation:hskShine 1.4s ease-in-out infinite}
-  @keyframes hskShine{0%{background-position:100% 50%}100%{background-position:0 50%}}
+  /* b371（性能）：流光从「animation 改 background-position」换成「伪元素 + transform」。
+     原来的写法每帧都要重绘渐变（background-position 不进合成层）——
+     一张骨架 3 个动画元素，冷启动下载页一次 4 张 = 12 个渐变每帧重画。
+     现在只动 transform（合成器操作，不重绘），视觉效果不变：一条高光扫过。 */
+  .hsk .skcover,.hsk .skline{position:relative;overflow:hidden;background:var(--panel)}
+  .hsk .skcover::after,.hsk .skline::after{content:'';position:absolute;inset:0;
+    background:linear-gradient(90deg,transparent 20%,var(--line) 50%,transparent 80%);
+    transform:translateX(-100%);animation:hskShine 1.4s ease-in-out infinite}
+  @keyframes hskShine{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
   /* 系统开了「减少动态效果」就不要再闪，静止占位即可 */
-  @media (prefers-reduced-motion: reduce){.hsk .skcover,.hsk .skline{animation:none}}
+  @media (prefers-reduced-motion: reduce){.hsk .skcover::after,.hsk .skline::after{animation:none}}
   /* b282：分隔线提亮。
      --line 在深色下为 #2A2F3A，与背景 #0F1115 对比度仅 1.41:1，
      几乎不可见 —— 这就是设置页「明明有 border-bottom 却看不出横线」的原因。
@@ -358,6 +370,26 @@
     font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));white-space:nowrap}
   .epw-open:active{opacity:.7}
 
+  /* ===== 本地视频清单（b398）=====
+     与追剧清单（.epw-*）同一套骨架：卡片行、左信息右操作。
+     区别：本页没有勾选框 —— 整行点击＝播放，右侧单独一个「删除」。 */
+  .extv-list{display:flex;flex-direction:column;gap:8px}
+  .extv-item{display:flex;align-items:center;gap:11px;padding:11px 12px;
+    border-radius:12px;border:1px solid var(--line);background:var(--panel2);
+    cursor:pointer}
+  .extv-item:active{opacity:.75}
+  .extv-info{flex:1;min-width:0}
+  .extv-name{font-size:calc(13.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .extv-meta{margin-top:3px;color:var(--sub);
+    font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .extv-del{flex:0 0 auto;height:28px;padding:0 10px;border-radius:8px;
+    border:1px solid var(--danger-bd);background:var(--danger-bg);color:var(--danger);
+    font-family:inherit;
+    font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1));white-space:nowrap}
+  .extv-del:active{opacity:.7}
+
   /* ===== 标签管理列表（b188）=====
      每行：标签名 · 条数 · 删除。限高滚动，标签多了不至于把弹窗撑出屏幕。 */
   .ftag-manage-list{margin-top:12px;max-height:240px;overflow-y:auto;
@@ -409,7 +441,10 @@
   .hitem .htag:active{opacity:.7}
 
   /* ===== 搜索历史面板（b188）=====
-     挂在 header 内、top:100% 贴住 header 下沿（header 已设 position:relative）。
+     挂在 .page（#pageHome）下面、贴住顶栏下沿 —— top 由 21b-shist.js 实测
+     顶栏底边后写入（同 .sm-selbar 的做法）。不再挂在 header 里：玻璃风格下
+     header 带 backdrop-filter，会把自己变成子元素的 Backdrop Root，
+     面板的 backdrop-filter 就磨不到后面的卡片了（bXXX）。
      关键：面板必须放在 .searchbar 外面。base.css 的 `.searchbar button{height:44px;
      padding:0 18px;background:紫色渐变}` 是后代选择器，会把面板里的条目和「清空」
      全撑成 44px 高的大色块 —— 这就是上一版满屏紫色巨块 + 巨大留白的真正原因。
@@ -419,7 +454,7 @@
      保证既能有淡出效果、又不会在隐藏后挡住下面的点击。 */
   .shist{position:absolute;left:calc(var(--sal,env(safe-area-inset-left)) + 12px);
     right:calc(var(--sar,env(safe-area-inset-right)) + 12px);
-    top:calc(100% - 4px);z-index:60;
+    top:0;z-index:60;      /* top 由 JS 写（顶栏高度会随状态行换行变化） */
     padding:8px 10px 10px;border-radius:14px;
     background:var(--panel);border:1px solid var(--line);
     box-shadow:0 12px 30px rgba(0,0,0,.35);

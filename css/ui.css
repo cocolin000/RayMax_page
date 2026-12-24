@@ -18,8 +18,9 @@
      这里已经有 flex gap，再留 6px 会让圆点和名字之间空出 14px */
   .lvdl-row .lv-dot{margin-right:0;flex:0 0 auto}
   .lvdl-row:active{background:var(--panel2)}
-  .lvdl-row.active{background:linear-gradient(135deg,var(--brand),var(--brand2));color:var(--on-brand)}
-  .lvdl-row.active .lvdl-tag{color:rgba(255,255,255,.82);border-color:rgba(255,255,255,.45)}
+  /* 选中的频道行：高亮样式统一由 pages.css 那组选择器给（描边 + 淡底 + 小圆点）。
+     这里只剩子元素的配色 —— 原来是「白色压渐变底」，换成淡底后要改成品牌色。 */
+  .lvdl-row.active .lvdl-tag{color:var(--brand);border-color:rgba(76,140,255,.45)}
   .lvdl-row.active .lvdl-go{opacity:1}
   /* 名字占满剩余空间：min-width:0 是 flex 子项能省略的前提，缺了它
      长名字会把整行撑开、把右侧标签挤出可视区 */
@@ -67,8 +68,6 @@
   .pl-drawer .dgrid .epbtn{height:36px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);
     color:var(--text);font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:500;overflow:hidden;
     text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
-  .pl-drawer .dgrid .epbtn.active{background:linear-gradient(135deg,var(--brand),var(--brand2));
-    color:var(--on-brand);border-color:transparent}
   .pl-drawer .dgrid .epbtn:active{opacity:.78}
   /* 加载/缓冲遮罩。以前是一个纯深色底 + 居中「转圈 + 一行字」，
      视觉上跟「播放器坏了」没区别；现在铺一张封面图（assets/img/pl_loading.jpg），

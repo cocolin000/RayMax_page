@@ -1167,6 +1167,12 @@
     font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));line-height:1.9;color:var(--c-CFD6E2);
     white-space:pre-wrap;word-break:break-word;user-select:text;-webkit-user-select:text}
   .dlg-b h4{margin:16px 0 6px;font-size:calc(13px * var(--fs-scale,1) * var(--fs-user,1));color:var(--text)}
+  /* 正文第一块贴着顶部：<h4> 自带上外边距，叠在 .dlg-b 那 14px 上内边距上，弹窗一开头
+     就是一大块空白（影视「分享」面板里「云播⑤ · 1 集」上面那块就是这么来的）。 */
+  .dlg-b > h4:first-child{margin-top:0}
+  /* 影视详情「分享」面板里的选集网格（bXXX）：与详情页共用 .epgrid / .epbtn，
+     只是外面多了个 h4 线路名，网格底下留一点空隙别贴着说明文字。 */
+  .dlg-b .sm-share-eps{margin:0 0 8px}
   .dlg-b .kv{display:flex;gap:10px;padding:8px 0;border-bottom:1px dashed var(--fill-08)}
   .dlg-b .kv .k{flex:0 0 92px;color:var(--sub)}
   .dlg-b .kv .v{flex:1;min-width:0;word-break:break-word}
@@ -1354,13 +1360,47 @@
   .epbtn .dlck.on svg{display:block}
   .epbtn.sel,.epbtn.sel:active{background:rgba(76,140,255,.14);border-color:rgba(76,140,255,.42);
     color:var(--text)}
-  /* 上次播放的那一集（b88）：品牌色描边 + 左上角小圆点，和「编辑选中」的蓝框区分开。
-     放在 .sel 之后，编辑态选中时以选中样式为准（.epbtn.sel 规则更靠后且同权重，
-     这里用 .epbtn.last:not(.sel) 明确让位，避免两个高亮打架）。 */
-  .epbtn.last:not(.sel){border-color:var(--brand);color:var(--brand);font-weight:700;
-    background:rgba(76,140,255,.10);position:relative}
-  .epbtn.last:not(.sel)::after{content:'';position:absolute;top:5px;right:5px;width:5px;height:5px;
+  /* ===== 全站统一的「选中 / 当前」高亮（bXXX，用户要求）=====
+     以前每个控件自己写一套：选集、线路、抽屉线路、倍速菜单、画面尺寸、集成菜单、直播选台
+     全是「品牌渐变实心」，只有本地下载详情页的「上次播放」是「品牌描边 + 淡品牌底 +
+     右上角小圆点」。用户要求把所有剧集高亮态、以及播放器菜单里的选中态都统一成后者，
+     于是这一组选择器共用同一套声明 —— 以后改高亮只改这里，别再给某个控件单独写。
+
+     为什么用一个选择器组：CSS 没有 mixin，重复写 10 份必然走样；集中一处至少保证一致。
+     注意两处刻意排除：
+       · .epbtn.sel（本地详情页编辑态的勾选）：仍是蓝色淡底，它是「勾选」不是「选中」；
+       · 开关类（.jsw / .jsk / .dlck.on）：那是 on/off 开关，实心才是惯例。 */
+  .epbtn.active,
+  .epbtn.last:not(.sel),
+  .srcline button.active,
+  .dlline button.active,
+  .pl-top .pl-top-menu button.on,
+  .pl-scale-row button.on,
+  .pl-speed-menu button.active,
+  .pl-drawer .dlines button.active,
+  .pl-drawer .dgrid .epbtn.active,
+  .lvdl-row.active{
+    background:rgba(76,140,255,.10);
+    /* 用 border 而不是 border-color：菜单项/倍速项本来就是 border:none，
+       只改颜色的话描边不会出现（全局 *{box-sizing:border-box}，加 1px 边框不改外框尺寸） */
+    border:1px solid var(--brand);
+    color:var(--brand);
+    font-weight:700;
+    position:relative}
+  .epbtn.active::after,
+  .epbtn.last:not(.sel)::after,
+  .srcline button.active::after,
+  .dlline button.active::after,
+  .pl-top .pl-top-menu button.on::after,
+  .pl-scale-row button.on::after,
+  .pl-speed-menu button.active::after,
+  .pl-drawer .dlines button.active::after,
+  .pl-drawer .dgrid .epbtn.active::after,
+  .lvdl-row.active::after{
+    content:'';position:absolute;top:5px;right:5px;width:5px;height:5px;
     border-radius:50%;background:var(--brand)}
+  /* 按下时给一点反馈：沿用「上次播放」原来的做法（实心一下） */
+  .epbtn.active:active,
   .epbtn.last:not(.sel):active{background:var(--brand);color:var(--on-brand)}
   /* 详情页底部操作条：详情页不是 dl-mode flex 骨架，自己补上左右留白 */
   #mineBody:not(.dl-mode) > .dl-foot{padding-left:12px;padding-right:12px;margin-top:10px}
@@ -1489,8 +1529,6 @@
     border:1px solid var(--line);background:var(--panel2);color:var(--text);
     font-family:inherit;font-weight:600;font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));
     white-space:nowrap;display:flex;align-items:center;gap:6px}
-  .dlline button.active{background:linear-gradient(135deg,var(--brand),var(--brand2));
-    color:var(--on-brand);border-color:transparent}
   .dlline button .n{opacity:.72;font-weight:700;font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1))}
   /* 下载页浮层提示（b75）：合并 / 修复 / 暂停这类操作的结果以前写进影视首页的
      #status，而「我的 → 下载缓存」在当前页，那条状态条既不可见、还会被守卫拦掉，
@@ -1801,6 +1839,7 @@ html[data-theme="light"] .lv-filter:not(.on),
 html[data-theme="light"] .lv-more,
 html[data-theme="light"] .sm-expbtn:not(.on):not(.pri),
 html[data-theme="light"] .dfav:not(.on),
+html[data-theme="light"] .dshare,
 html[data-theme="light"] .dl-tabs button:not(.on),
 html[data-theme="light"] .dlp-sel,
 html[data-theme="light"] .epw-open,

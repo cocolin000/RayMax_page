@@ -67,7 +67,6 @@
     background:transparent;color:var(--c-D7DCE6);font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600;
     text-align:left;padding:0 10px}
   .pl-top .pl-top-menu button:active{opacity:.72}
-  .pl-top .pl-top-menu button.on{background:linear-gradient(135deg,var(--brand),var(--brand2));color:var(--on-brand)}
   /* b101：画面尺寸面板（参照用户给的参考图：深底圆角 + 选中项红色高亮） */
   .pl-scale-panel{position:absolute;top:calc(var(--sat,env(safe-area-inset-top)) + 46px);right:12px;
     width:min(92vw,430px);display:none;flex-direction:column;gap:8px;padding:10px;
@@ -80,7 +79,6 @@
     background:transparent;color:var(--c-D7DCE6);font-size:calc(12.5px * var(--fs-scale,1) * var(--fs-user,1));
     font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px}
   .pl-scale-row button:active{opacity:.72}
-  .pl-scale-row button.on{background:linear-gradient(135deg,var(--brand),var(--brand2));color:var(--on-brand)}
   .pl-top .pl-back:active,.pl-top .pl-ep:active{opacity:.7}
   /* ===== 中央环形播放键 ===== */
   .pl-center{position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;
@@ -101,7 +99,6 @@
   .pl-bar .pl-icon:active{opacity:.65}
   .pl-time{font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));color:var(--txt-mid);flex:0 0 auto;font-variant-numeric:tabular-nums;
     text-shadow:0 1px 2px rgba(0,0,0,.6)}
-  .pl-bar .pl-tcap{margin:0;color:var(--sub)}
   .pl-right{margin-left:auto;display:flex;align-items:center;gap:8px}
   .pl-right button{width:30px;height:30px;border:none;background:transparent;color:var(--on-brand);
     font-size:calc(16px * var(--fs-scale,1) * var(--fs-user,1));line-height:1;padding:0;
@@ -294,7 +291,10 @@
   .elog-onlyerr{flex:0 0 auto;height:32px;padding:0 10px;border-radius:9px;border:1px solid var(--line);
     background:transparent;color:var(--sub);font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1))}
   .elog-onlyerr.on{border-color:var(--danger-mid);color:var(--danger-mid);background:var(--danger-bg2);font-weight:700}
-  .elog-swbar{display:flex;justify-content:flex-end;padding:2px 2px 6px}
+  .elog-swbar{display:flex;justify-content:flex-end;align-items:center;padding:2px 2px 6px}
+  /* b393：「删崩溃文件」靠左，计数仍旧贴右（margin-right:auto 挤开） */
+  .elog-nclr{height:26px;padding:0 10px;border-radius:8px;margin-right:auto;
+    font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1))}
   .elog-cnt{font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));color:var(--sub)}
   .elog-sw{display:flex;flex-direction:column;gap:2px;margin-bottom:10px;padding:8px 10px;
     border:1px dashed var(--line);border-radius:10px;background:var(--panel2)}
@@ -313,6 +313,10 @@
   .elog-item.lv-info{border-left:3px solid var(--line);opacity:.8}
   .elog-item.lv-info .elog-lv{background:rgba(150,150,150,.16);color:var(--sub)}
   .ghost.danger{color:var(--danger-mid);border-color:rgba(255,90,90,.4)}
+  /* b392/b393：原生崩溃报告正文（等宽小字，限高滚动，别把整页撑爆） */
+  .elog-npre{margin:0 0 10px;padding:10px;border:1px solid var(--line);border-radius:10px;
+    background:var(--panel2);color:var(--text);font-size:calc(10.5px * var(--fs-scale,1) * var(--fs-user,1));
+    line-height:1.6;max-height:45vh;overflow:auto;white-space:pre;word-break:break-all}
   /* b66：这里原先把 display 直接写成 none / block，ID 选择器优先级高于 .pl-jump.show，
      于是 .pl-jump 的 align-items:center + justify-content:center 被 display:block 覆盖，
      从「我的 → 设置 → 跳转管理」打开时面板贴在左上角而不是屏幕正中。
@@ -339,7 +343,12 @@
   .pl-jump .jdrama .jsub .jsrc .jclr2{flex:0 0 auto;height:22px;padding:0 8px;border-radius:7px;
     border:none;background:transparent;color:var(--brand);font-size:calc(11px * var(--fs-scale,1) * var(--fs-user,1))}
   .pl-jump .jdrama .jsub .jsrc .jclr2:active{opacity:.6}
-  .pl-seek{display:flex;align-items:center}
+  /* bXXX：当前时长 / 总时长分别在进度条前后 → 这一行要留间距 */
+  .pl-seek{display:flex;align-items:center;gap:8px}
+  .pl-seek .pl-time{text-shadow:0 1px 2px rgba(0,0,0,.6)}
+  /* 定宽 + 等宽数字：总时长不变、当前时长每秒在变，不定宽会让进度条左右抖动 */
+  .pl-seek .pl-cur{min-width:42px;text-align:left;font-variant-numeric:tabular-nums}
+  .pl-seek .pl-dur{min-width:42px;text-align:right;font-variant-numeric:tabular-nums}
   .pl-track{position:relative;flex:1;height:24px;display:flex;align-items:center}
   .pl-rail{position:absolute;left:0;right:0;height:3px;border-radius:2px;background:var(--fill-28)}
   .pl-fill{position:absolute;left:0;width:0;height:3px;border-radius:2px;background:#fff}
@@ -374,11 +383,13 @@
          用户会以为「拖回去能看之前的内容」，实际是缓冲不是回看
        · 菜单：保留（投屏/小窗/画面尺寸仍然有用），由 JS 控制条目 */
   .player.is-live .pl-speed{display:none}
+  /* bXXX：直播没有「下一集」（下方的选集/线路也没有），按钮一起裁掉 */
+  .player.is-live #plNext{display:none}
   .player.is-live #plMini{display:none}
   .player.is-live .pl-mini{display:none}
   .player.is-live .pl-time{display:none}
   .player.is-live .pl-bar{gap:0}
-  .player.is-live #plCur,.player.is-live #plDur,.player.is-live .pl-tcap{display:none}
+  .player.is-live #plCur,.player.is-live #plDur{display:none}
   /* 直播不显示进度条：没有总时长，条本身没有信息量。
      注意这个播放器没有独立的进度条元素，进度就是 #plCur/#plDur 两个时间文本，
      上面已隐藏；此处保留一个钩子类，将来加真进度条时直接生效。 */
@@ -420,7 +431,6 @@
   }
   .pl-speed-menu button{width:66px;height:30px;border-radius:8px;border:none;
     background:transparent;color:var(--c-D7DCE6);font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600}
-  .pl-speed-menu button.active{background:linear-gradient(135deg,var(--brand),var(--brand2));color:var(--on-brand)}
   .pl-speed-menu button:active{opacity:.75}
   .pl-hint{position:absolute;left:0;right:0;bottom:calc(var(--sab,env(safe-area-inset-bottom)) + 92px);z-index:2;
     text-align:center;color:var(--txt-mid);font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));padding:0 24px;line-height:1.6;pointer-events:none}
@@ -448,8 +458,6 @@
   .pl-drawer .dlines button{flex:0 0 auto;height:30px;padding:0 12px;border-radius:9px;
     border:1px solid var(--line);background:var(--panel2);color:var(--sub);font-size:calc(12px * var(--fs-scale,1) * var(--fs-user,1));
     font-weight:600;white-space:nowrap}
-  .pl-drawer .dlines button.active{background:linear-gradient(135deg,var(--brand),var(--brand2));
-    color:var(--on-brand);border-color:transparent}
   /* 列宽下限 56px：抽屉宽度是 78%/最大 340px，在 363px 视口下内容区约 255px，
      76px 只能排 3 列；改成 56px 后同样宽度能排 4 列（4*56+3*8=248 ≤ 255）。
      仍是 auto-fill：宽屏/平板会自动排更多列，不会硬撑成巨宽的格子。 */
@@ -460,3 +468,104 @@
      仍是 auto-fill，所以是真正自适应，不是写死列数。 */
   .pl-drawer .dgrid{flex:1;overflow-y:auto;padding:12px 14px calc(var(--sab,env(safe-area-inset-bottom)) + 16px);
     display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;align-content:start}
+
+  /* ======================================================================
+     ===== 竖屏「顶部播放 + 下方信息 / 线路 / 选集」（bXXX 用户要求）=====
+
+     竖屏时 .player 从「整屏黑底 + 中间画面」改成两段：
+       .pl-stage  —— 16:9 舞台（video + 全部播放控件浮层），贴顶
+       .pl-info   —— 吃掉剩余高度、自身滚动：影片信息 → 线路 → 选集
+     横屏 / 全屏 / 直播 / 本地播放不加 .portrait → .pl-stage 仍铺满整屏，
+     与改动前逐像素一致（.pl-stage 铺满时，它内部那堆绝对定位浮层的坐标和
+     原先相对 .player 的坐标完全相同，因为它们本来就是 inset:0 贴边定位）。
+
+     为什么浮层一定要跟着进 .pl-stage：它们是 absolute 定位的，原来以 .player
+     为包含块（= 整屏）。竖屏后 .player 仍然整屏高，但画面只占顶部 16:9 ——
+     浮层留在 .player 里就会飘到下面的信息区上（进度条跑到屏幕中间）。
+     ====================================================================== */
+  /* bXXX：.pl-stage 必须是 flex 居中容器 —— 「画面尺寸 → 16:9 / 4:3」会把 <video>
+     改成固定像素的盒子，而它的父级现在是 .pl-stage（不再是 .player）。
+     JS 里那句 v.style.alignSelf='center' 只在父级是 flex 容器时才生效，
+     父级是普通块级容器时星号失效 → 盒子贴左（用户看到「调了尺寸就不居中」）。
+     做成 flex 居中后两种父级写法都对齐，横竖屏一致。 */
+  .pl-stage{position:relative;width:100%;height:100%;min-height:0;
+    display:flex;align-items:center;justify-content:center}
+  .pl-info{display:none}
+  /* 状态栏留白（用户指出漏了）：竖屏时舞台贴顶，画面直接钻到状态栏底下 ——
+     改动前画面是居中的、上下都是黑边，状态栏压在黑边上所以看不出来；
+     现在画面在顶部，时间/电量会盖在画面上。
+     做法：把安全区高度顶到 .player 的上 padding（底色 --c-000，状态栏那一条是纯黑，
+     视觉上就是播放器自己的顶边）。
+     同时要把 .pl-top 自带的 padding-top:calc(--sat + 6px) 收回 6px ——
+     舞台已经让开了一个状态栏高度，不收就会算两遍，顶栏白往下挪一截。 */
+  /* bXXX：竖屏不显示「界面锁」—— 竖屏时上方是 16:9 画面、下方是信息区，
+     锁的用意（横屏全屏时防误触）不成立，留在画面左缘反而挡内容。
+     注意：进竖屏前若处于锁定态必须解开（plPortraitSync 里 setLocked(false)），
+     否则按钮被隐藏后没法解锁，等于把播放器焊死。 */
+  .player.portrait .pl-lock{display:none}
+  /* bXXX：竖屏隐藏右上角「菜单」—— 下方信息区已经常驻了线路与选集，
+     这俩是菜单里最高频的两项；其余（投屏/小窗/进度跳转/自动连播/画面尺寸）
+     在竖屏下暂时不可达（要用就先全屏/横屏）。 */
+  .player.portrait .pl-top .pl-ep{display:none}
+  /* bXXX：竖屏底栏重排（用户要求）—— 竖屏只留一行：
+       [播放/暂停] 当前时间 ———进度——— 总时长 [放大]
+     其余（静音 / 倍速 / 下一集）不显示。
+     做法：.pl-bar / .pl-right 用 display:contents「拆掉盒子」，让它们的子元素直接
+     参与 .pl-bottom 的 flex 布局，再用 order 排序 —— DOM 结构不动，横屏完全不受影响。
+     （不把按钮真搬进 .pl-seek：横竖屏来回切就要反复增删节点、重挂监听，容易漏。） */
+  .player.portrait .pl-bottom{display:flex;align-items:center;gap:8px;
+    padding:10px 10px calc(var(--sab,env(safe-area-inset-bottom)) + 8px)}
+  .player.portrait .pl-bar,.player.portrait .pl-right{display:contents}
+  .player.portrait .pl-seek{order:1;flex:1 1 auto;min-width:0}
+  .player.portrait .pl-bottom #plToggle{order:0}
+  .player.portrait .pl-bottom #plFull{order:2}
+  .player.portrait .pl-bottom #plMute,
+  .player.portrait .pl-bottom #plSpeed,
+  .player.portrait .pl-bottom #plNext{display:none}
+  .player.portrait{justify-content:flex-start;padding-top:var(--sat,env(safe-area-inset-top))}
+  .player.portrait .pl-top{padding-top:6px}
+  /* aspect-ratio 拿宽度算高度：竖屏宽度即屏宽 → 16:9 高度 ≈ 屏宽的 56% */
+  .player.portrait .pl-stage{flex:0 0 auto;height:auto;aspect-ratio:16/9;background:var(--c-000)}
+  .player.portrait .pl-info{display:block;flex:1 1 auto;min-height:0;overflow-y:auto;
+    -webkit-overflow-scrolling:touch;background:var(--bg);
+    padding:12px 12px calc(var(--sab,env(safe-area-inset-bottom)) + 16px);
+    /* .player 为了「压在深色画面上」把 --sub 覆写成深色语义（#B9C2D0）。
+       信息区是普通页面底色，必须还原主题值 —— 否则亮色主题下灰字发白看不清。 */
+    --sub:#6B7385}
+  html[data-theme="dark"] .player.portrait .pl-info{--sub:#9AA3B2}
+  .pl-info-in{display:flex;flex-direction:column;gap:10px}
+  /* 外层 .pl-info 已经在滚，里面的选集网格不能再自带滚动条（会出现双滚动） */
+  .pl-info .epgrid{overflow:visible}
+  /* ===== 竖屏信息区（bXXX 用户要求）=====
+     ① 第一排只留「片名 + 元数据摘要 + 简介」：导演/演员/简介那几排不再展开
+        （竖屏本来就窄，全铺开信息区就没剩多少了），点这一排看完整元数据浮层。
+     ② 选集：b394 按用户要求改回「单排横向滚动 + 右上『全部』按钮」：
+        .eprow 横向滚（.pl-info 仍整块竖向滚），「全部」开全量浮层（openEpAllModal）。
+        上一版「全部展示」用的 .epgrid 自动换行只留在全量浮层里，信息区不再用它
+        （见 17-player-c 的 plEpListOpen 注释）。 */
+  /* 元数据行（标题的下一行，.dmeta 自带字号与 --sub 颜色）：
+     左边元数据摘要单行省略，右边固定一个「简介」入口 —— 点整行都能开浮层。 */
+  .pl-info .pmeta{display:flex;align-items:center;gap:8px;min-width:0;cursor:pointer}
+  .pl-info .pmeta-txt{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pl-info .pmeta-more{flex:0 0 auto;height:22px;padding:0 9px;border-radius:8px;
+    border:1px solid var(--line);background:var(--panel2);color:var(--brand);
+    font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:700}
+  .pl-info .pmeta-more:active{opacity:.75}
+  .pl-info .ep-head{display:flex;align-items:center;gap:8px}
+  .pl-info .ep-head .sec-title{flex:1 1 auto;min-width:0;margin:0}
+  .pl-info .ep-all{flex:0 0 auto;height:26px;padding:0 11px;border-radius:8px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--text);
+    font-size:calc(11.5px * var(--fs-scale,1) * var(--fs-user,1));font-weight:600}
+  .pl-info .ep-all:active{opacity:.75}
+  .pl-info .eprow{display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+  .pl-info .eprow .epbtn{flex:0 0 auto;min-width:64px;padding:0 10px}
+  /* 「全部剧集」浮层：正文是网格不是文本，别继承 .blurb-body 的 pre-wrap */
+  .blurb-body.epall-body{white-space:normal}
+  /* b395（用户要求）：全量浮层里一行 4 集，固定列数。
+     base.css 的 .epgrid 是 repeat(auto-fill,minmax(78px,1fr)) —— 列数跟屏宽走，
+     小屏 4 列、大屏能挤到 7~8 列，同一个列表在不同机器上位置都不一样。
+     这里只覆盖浮层里那一个网格（.blurb-body.epall-body 限定），
+     详情页 / 本地详情页的 .epgrid 不受影响。 */
+  .blurb-body.epall-body .epgrid{grid-template-columns:repeat(4,1fr)}
+  /* 选集标题与上一块（线路 chips）之间要留气口：.pl-info-in 的 gap 管的是直接子元素，
+     这里 sec-title 是直接子元素，gap 已覆盖，无需额外 margin。 */
